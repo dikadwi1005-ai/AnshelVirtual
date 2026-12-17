@@ -128,7 +128,7 @@ export async function sendOfficeBotMessage(env,division,text,options={}) {
   if (!config.configured.includes(division)) throw new Fault(503,'Token bot divisi '+division+' belum dikonfigurasi.');
   if (typeof text!=='string'||!text.trim()||text.length>3800) throw new Fault(400,'Pesan bot tidak valid.');
   const token=config.parsed[division];
-  const payload={chat_id:env.TELEGRAM_CHAT_ID,text,disable_notification:options.silent===true};
+  const payload={chat_id:options.chatId ?? env.TELEGRAM_CHAT_ID,text,disable_notification:options.silent===true};
   if (options.replyMarkup) payload.reply_markup=options.replyMarkup;
   if (Number.isSafeInteger(options.replyTo)&&options.replyTo>0) {
     payload.reply_parameters={message_id:options.replyTo,allow_sending_without_reply:true};
@@ -159,6 +159,22 @@ export async function sendOfficeBotMessage(env,division,text,options={}) {
     const failure=new Fault(502,'Pengiriman Telegram belum terkonfirmasi. Periksa token bot dan izin grup.');
     failure.deliveryRejected=error?.deliveryRejected===true;
     throw failure;
+  }
+}
+
+/**
+ * Proactive personal DM to the owner (TELEGRAM_USER_ID) when needed.
+ * Non-fatal if the owner has not started a private chat with this bot yet.
+ */
+export async function sendOfficeBotPersonalDM(env,division,text,options={}) {
+  try {
+    const {userId}=officeGroupConfig(env);
+    const config=configuredOfficeBots(env);
+    if (!config.configured.includes(division)) return {sent:false,reason:'bot-not-configured'};
+    const messageId=await sendOfficeBotMessage(env,division,text,{...options,chatId:userId});
+    return {sent:true,division,messageId};
+  } catch {
+    return {sent:false,reason:'dm-unavailable'};
   }
 }
 
@@ -681,6 +697,12 @@ export async function dispatchOfficeGroupEvent(store,env,fetchImpl=fetch) {
       // do not resend the worker update on retry.
       followedUp=false;
     }
+  }
+  if (event.action==='blocked' || event.action==='failed') {
+    const dmText=message.division==='management'
+      ?'Bos Dika, aku kabarin lewat jalur pribadi ya — ada tugas yang '+(event.action==='blocked'?'terhambat':'gagal')+': '+context(event)+'. Cek grup kantor kalau sempat ya.'
+      :'Pak Dika, izin lapor personal: tugas '+context(event)+' ('+event.division+') sedang '+(event.action==='blocked'?'terhambat':'gagal')+'. Detailnya sudah dikirim di grup kantor.';
+    await sendOfficeBotPersonalDM(env,message.division,dmText,{fetchImpl,silent});
   }
   const routine=await dispatchOfficeGroupRoutine(store,env,fetchImpl);
   return {sent:true,eventId:event.eventId,division:message.division,followedUp,

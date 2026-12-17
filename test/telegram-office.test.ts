@@ -149,10 +149,10 @@ test('pemilik dapat bertanya ke Eka, QA, status, dan membuat draf secara eksplis
   } finally{s.close();}
 });
 
-test('tugas divisi nonaktif tetap tercatat, dibalas Alya tanpa janji kerja dan tanpa bot non-pilot',async()=>{
-  for(const tokens of [
-    Object.fromEntries(automaticOfficeDivisions.map(k=>[k,allTokens[k]])),
-    allTokens,
+test('tugas divisi nonaktif dibalas Alya, sedangkan divisi dengan token aktif membalas langsung',async()=>{
+  for(const [tokens,expectedAck] of [
+    [Object.fromEntries(automaticOfficeDivisions.map(k=>[k,allTokens[k]])),'management'],
+    [allTokens,'creative'],
   ]) {
     const s=createStore(':memory:',()=>start);
     const testEnv={...env,TELEGRAM_BOT_TOKENS_JSON:JSON.stringify(tokens)};
@@ -167,14 +167,13 @@ test('tugas divisi nonaktif tetap tercatat, dibalas Alya tanpa janji kerja dan t
       const out=await sendOfficeGroupOwnerMessage(s,testEnv,payload,fake);
       assert.equal(out.sent,true);
       assert.equal(out.division,'creative');
-      assert.equal(out.acknowledgedBy,'management');
+      assert.equal(out.acknowledgedBy,expectedAck);
       assert.equal(s.state().tasks.length,1);
       assert.equal(s.state().tasks[0].division,'creative');
       assert.equal(s.state().tasks[0].status,'queued');
       assert.equal(messages.length,1);
-      assert.ok(messages[0].url.includes(allTokens.management));
-      assert.ok(!messages[0].url.includes(allTokens.creative));
-      assert.match(messages[0].body.text,/belum aktif|belum dinyatakan dikerjakan/i);
+      assert.ok(messages[0].url.includes(allTokens[expectedAck]));
+      assert.match(messages[0].body.text,expectedAck==='management'?/belum aktif|belum dinyatakan dikerjakan/i:/sudah masuk antrean/i);
       assert.doesNotMatch(messages[0].body.text,/aku mulai|sudah selesai|sedang mengerjakan/i);
       assert.deepEqual(await sendOfficeGroupOwnerMessage(s,testEnv,payload,fake),{duplicate:true});
       assert.equal(s.state().tasks.length,1);

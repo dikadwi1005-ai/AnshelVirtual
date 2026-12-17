@@ -3,7 +3,7 @@ import { AutomationFault } from './automation-domain.ts';
 import { handleAutomationCallback } from './automation-commands.ts';
 import { finishLeadAnalysis, runOfficeAutomation } from './automation-service.ts';
 import { deliverOfficeNaturalChat, prepareOfficeNaturalChat } from './telegram-natural.ts';
-import { configuredOfficeBots } from './telegram-office.ts';
+import { configuredOfficeBots, sendOfficeBotPersonalDM } from './telegram-office.ts';
 
 const DEFAULT_OFFICE_URL = 'https://anshel-virtual.vercel.app';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -145,6 +145,34 @@ export async function handleDirectTelegramWebhook(office, env, update, { fetchIm
       );
     }
     return { ok: true, ignored: true, reason: 'non-avt-callback' };
+  }
+
+  const privMsg = update?.message;
+  if (
+    privMsg?.chat?.type === 'private' &&
+    privMsg.from?.is_bot === false &&
+    env?.TELEGRAM_USER_ID &&
+    String(privMsg.from?.id) === String(env.TELEGRAM_USER_ID) &&
+    typeof privMsg.text === 'string' &&
+    privMsg.text.trim()
+  ) {
+    const prompt = [
+      'Kamu adalah Alya, manajer sekaligus asisten pribadi Bos Dika di Anshel Virtual Tech.',
+      'Gaya bicaramu hangat, ceria, perhatian, santai, dan sedikit manja/menggoda ringan secara sopan (PG, tanpa konten seksual eksplisit).',
+      'Ini adalah chat pribadi (DM) langsung dengan Bos Dika; untuk urusan tugas tim formal tetap ingatkan bahwa koordinasi utama ada di grup kantor.',
+      'Balas singkat, natural dalam bahasa Indonesia (maksimal 3-4 kalimat).',
+      '',
+      `Pesan Bos Dika: ${privMsg.text.trim().slice(0, 1000)}`,
+    ].join('\n');
+    const gemini = await callGemini(env, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.8, maxOutputTokens: 320 },
+    }, { fetchImpl, timeoutMs: 25000 });
+    const replyText = gemini.ok && gemini.text
+      ? gemini.text.slice(0, 2000)
+      : 'Halo Bos Dika! Pesannya sudah masuk ya, sebentar aku bantu cek dari sisi kantor.';
+    const dm = await sendOfficeBotPersonalDM(env, 'management', replyText, { fetchImpl });
+    return { ok: true, mode: 'private-dm', geminiStatus: gemini.reason, dm };
   }
 
   const payload = extractTelegramGroupPayload(update);
