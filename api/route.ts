@@ -77,11 +77,13 @@ async function route(request, injectedStore = null, env = process.env) {
       return respond(await handleAutomationCallback(office,env,{chatId:callback.message?.chat?.id,userId:callback.from?.id,
         callbackId:callback.id,data:callback.data}));
     }
-    if (path==='/api/telegram-webhook/management' && post) {
+    const webhookMatch = /^\/api\/telegram-webhook\/([a-z]{2,24})$/.exec(path);
+    if (webhookMatch && post) {
+      const division = webhookMatch[1];
       const secretBase = env.TELEGRAM_WEBHOOK_SECRET || env.N8N_TOKEN;
-      if (!validSecret(secretBase) || !equal(request.headers.get('x-telegram-bot-api-secret-token'), telegramWebhookSecret(env, 'management')))
+      if (!validSecret(secretBase) || !equal(request.headers.get('x-telegram-bot-api-secret-token'), telegramWebhookSecret(env, division)))
         throw new Fault(403,'Webhook Telegram ditolak.');
-      return respond(await handleDirectTelegramWebhook(office, env, await readJson(request)));
+      return respond(await handleDirectTelegramWebhook(office, env, await readJson(request), { division }));
     }
 
     if (path === '/api/session' && request.method === 'GET') return respond({authenticated:authed});
@@ -209,12 +211,8 @@ async function route(request, injectedStore = null, env = process.env) {
     }
     if (path==='/api/automation/native-setup' && post) {
       if (Object.keys(await readJson(request)).length) throw new Fault(400,'Konfigurasi native tidak menerima input.');
-      const alya=await configureNativeTelegramWebhook(env);
-      let jihan={division:'marketing',callbackConfigured:false,skipped:true};
-      if (configuredOfficeBots(env).parsed.marketing) {
-        jihan=await configureAutomationCallbacks(env);
-      }
-      return respond({mode:'native',alya,jihan});
+      const webhooks=await configureNativeTelegramWebhook(env);
+      return respond({mode:'native',...webhooks});
     }
     if (path==='/api/automation/scheduler' && post) {
       const input=await readJson(request);

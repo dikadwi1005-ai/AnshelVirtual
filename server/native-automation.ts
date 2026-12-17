@@ -128,7 +128,22 @@ export function extractTelegramGroupPayload(update) {
  * Direct replacement for n8n workflow: Anshel · Grup AI Natural Gemini (12 pegawai)
  * Handles both callback_query (avt:* buttons) and group/supergroup messages.
  */
-export async function handleDirectTelegramWebhook(office, env, update, { fetchImpl = fetch } = {}) {
+const DM_PERSONAS = {
+  management: 'Kamu adalah Alya, manajer sekaligus asisten pribadi Bos Dika di Anshel Virtual Tech. Gaya bicaramu hangat, ceria, perhatian, santai, dan sedikit manja/menggoda ringan secara sopan (PG, tanpa konten seksual eksplisit).',
+  operations: 'Kamu adalah Bima, staf IT & Operasional di Anshel Virtual Tech. Gaya bicaramu praktis, kasual, to the point, dan membantu urusan teknis.',
+  administration: 'Kamu adalah Citra, staf Administrasi di Anshel Virtual Tech. Tutur katamu kalem, teliti, rapi soal jadwal, dokumen, dan catatan.',
+  hr: 'Kamu adalah Dara, staf SDM (HR) di Anshel Virtual Tech. Gaya bicaramu empatik, hangat, dan peduli kebutuhan tim.',
+  development: 'Kamu adalah Eka, staf Pengembangan (Developer) di Anshel Virtual Tech. Gaya bicaramu santai, penasaran, dan suka contoh teknis konkret.',
+  creative: 'Kamu adalah Fara, staf Kreatif & Desain di Anshel Virtual Tech. Gaya bicaramu spontan, imajinatif, dan antusias bahas visual & desain.',
+  video: 'Kamu adalah Galih, staf Produksi Video di Anshel Virtual Tech. Gaya bicaramu energik soal adegan, ritme, audio, dan editing.',
+  social: 'Kamu adalah Hana, staf Media Sosial di Anshel Virtual Tech. Gaya bicaramu komunikatif, ringkas, dan antusias bahas konten & audiens.',
+  research: 'Kamu adalah Indra, staf Riset & Intelijen di Anshel Virtual Tech. Gaya bicaramu kritis, analitis, dan membedakan fakta dari asumsi.',
+  marketing: 'Kamu adalah Jihan, staf SEO & Pemasaran di Anshel Virtual Tech (fokus BCIFT / bcift.co.id). Gaya bicaramu responsif, terstruktur, dan fokus pertumbuhan.',
+  qa: 'Kamu adalah Kirana, staf Jaminan Mutu (QA) di Anshel Virtual Tech. Gaya bicaramu cermat, blak-blakan tapi sopan soal kualitas dan bug.',
+  finance: 'Kamu adalah Laras, staf Keuangan di Anshel Virtual Tech. Gaya bicaramu sistematis, hemat kata, dan teliti soal angka dan biaya.',
+};
+
+export async function handleDirectTelegramWebhook(office, env, update, { division = 'management', fetchImpl = fetch } = {}) {
   const callback = update?.callback_query;
   if (callback) {
     if (typeof callback.data === 'string' && callback.data.startsWith('avt:')) {
@@ -156,23 +171,29 @@ export async function handleDirectTelegramWebhook(office, env, update, { fetchIm
     typeof privMsg.text === 'string' &&
     privMsg.text.trim()
   ) {
+    const personaLine = DM_PERSONAS[division] || DM_PERSONAS.management;
+    const userText = privMsg.text.trim().slice(0, 1000);
     const prompt = [
-      'Kamu adalah Alya, manajer sekaligus asisten pribadi Bos Dika di Anshel Virtual Tech.',
-      'Gaya bicaramu hangat, ceria, perhatian, santai, dan sedikit manja/menggoda ringan secara sopan (PG, tanpa konten seksual eksplisit).',
-      'Ini adalah chat pribadi (DM) langsung dengan Bos Dika; untuk urusan tugas tim formal tetap ingatkan bahwa koordinasi utama ada di grup kantor.',
-      'Balas singkat, natural dalam bahasa Indonesia (maksimal 3-4 kalimat).',
+      personaLine,
+      'Ini adalah chat pribadi (DM) langsung dengan Bos Dika; untuk tugas tim formal ingatkan bahwa koordinasi utama ada di grup kantor.',
+      'Jika pesan berupa /start, sambut Bos Dika dengan singkat dan ramah sesuai karaktermu.',
+      'Balas singkat dan natural dalam bahasa Indonesia (maksimal 3-4 kalimat).',
       '',
-      `Pesan Bos Dika: ${privMsg.text.trim().slice(0, 1000)}`,
+      `Pesan Bos Dika: ${userText}`,
     ].join('\n');
     const gemini = await callGemini(env, {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.8, maxOutputTokens: 320 },
+      generationConfig: { temperature: 0.75, maxOutputTokens: 320 },
     }, { fetchImpl, timeoutMs: 25000 });
     const replyText = gemini.ok && gemini.text
       ? gemini.text.slice(0, 2000)
-      : 'Halo Bos Dika! Pesannya sudah masuk ya, sebentar aku bantu cek dari sisi kantor.';
-    const dm = await sendOfficeBotPersonalDM(env, 'management', replyText, { fetchImpl });
-    return { ok: true, mode: 'private-dm', geminiStatus: gemini.reason, dm };
+      : 'Halo Bos Dika! Pesannya sudah masuk ya, siap bantu sesuai divisi.';
+    const dm = await sendOfficeBotPersonalDM(env, division, replyText, { fetchImpl });
+    return { ok: true, mode: 'private-dm', division, geminiStatus: gemini.reason, dm };
+  }
+
+  if (division !== 'management') {
+    return { ok: true, ignored: true, reason: 'non-primary-group-listener', division };
   }
 
   const payload = extractTelegramGroupPayload(update);
@@ -272,31 +293,40 @@ export async function runNativeScheduledDraftWorker(office, env, { fetchImpl = f
 }
 
 /**
- * Registers Alya's Telegram webhook directly to Vercel (replacing n8n Telegram Trigger).
+ * Registers Telegram webhooks directly to Vercel for ALL configured office bots.
  */
 export async function configureNativeTelegramWebhook(env, { fetchImpl = fetch } = {}) {
   const bots = configuredOfficeBots(env);
-  const token = bots.parsed.management;
-  if (!token) throw new AutomationFault('Bot Alya (management) belum terhubung.', 503);
+  if (!bots.parsed.management) throw new AutomationFault('Bot Alya (management) belum terhubung.', 503);
 
   const origin = String(env.PUBLIC_APP_URL || DEFAULT_OFFICE_URL).replace(/\/+$/, '');
-  const expected = `${origin}/api/telegram-webhook/management`;
-  const api = `https://api.telegram.org/bot${token}`;
-
-  const response = await fetchImpl(`${api}/setWebhook`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({
-      url: expected,
-      allowed_updates: ['message', 'callback_query'],
-      secret_token: telegramWebhookSecret(env, 'management'),
-      drop_pending_updates: false,
-    }),
-  });
-  const result = await response.json().catch(() => null);
-  if (!result?.ok) {
+  const results = [];
+  for (const division of bots.configured) {
+    const token = bots.parsed[division];
+    if (!token) continue;
+    const expected = `${origin}/api/telegram-webhook/${division}`;
+    const api = `https://api.telegram.org/bot${token}`;
+    try {
+      const response = await fetchImpl(`${api}/setWebhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          url: expected,
+          allowed_updates: ['message', 'callback_query'],
+          secret_token: telegramWebhookSecret(env, division),
+          drop_pending_updates: false,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      results.push({ division, url: expected, webhookConfigured: Boolean(result?.ok) });
+    } catch {
+      results.push({ division, url: expected, webhookConfigured: false });
+    }
+  }
+  const alya = results.find((r) => r.division === 'management');
+  if (!alya?.webhookConfigured) {
     throw new AutomationFault('Gagal mendaftarkan webhook Telegram Alya langsung ke Vercel.', 503);
   }
-  return { division: 'management', url: expected, webhookConfigured: true };
+  return { alya, totalConfigured: results.filter((r) => r.webhookConfigured).length, bots: results };
 }
