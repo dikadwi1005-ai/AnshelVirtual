@@ -17,7 +17,7 @@ import { campusTraffic } from './campus-traffic.js';
 import { cityDistricts, cityEdge } from './city-plan.js';
 import { streamingCity } from './city-world.js';
 
-const overview=new THREE.Vector3(39,72,68);
+const overview=new THREE.Vector3(34,44,54);
 const center=new THREE.Vector3(0,.35,0);
 const day={
   backdrop:'#7cb4d4', key:'#fff2db', sky:'#d8f0ff', ground:'#7f9e7e',
@@ -65,8 +65,8 @@ export function officeScene(host, labels, onSelect, onMessage, onDisplay, reques
   sun.position.set(-24,38,16);
   sun.castShadow=true;
   sun.shadow.mapSize.set(low?512:2048,low?512:2048);
-  sun.shadow.normalBias=.028;
-  sun.shadow.bias=-.0002;
+  sun.shadow.normalBias=.048;
+  sun.shadow.bias=-.0005;
   sun.shadow.intensity=.65;
   Object.assign(sun.shadow.camera,{left:-35,right:35,top:30,bottom:-30,near:.5,far:95});
   sun.shadow.camera.updateProjectionMatrix();
@@ -342,9 +342,9 @@ export function officeScene(host, labels, onSelect, onMessage, onDisplay, reques
     const narrow=width<700;
     for (const {room,element,anchors} of roomLabels) {
       const focused=selected===room.id;
-      const relevant=zoom<18 && (focused || (!narrow && zoom<1.55) ||
-        (zoom>1.48 && Math.hypot(target.x-room.x,target.z-room.z)<(characterActive()?5.5:7.8)));
-      const labelWidth=Math.min(135,42+room.label.length*4);
+      const relevant=zoom<18 && (focused || (zoom>=1.18 && !narrow && zoom<1.65) ||
+        (zoom>=1.65 && Math.hypot(target.x-room.x,target.z-room.z)<(characterActive()?5.8:9.2)));
+      const labelWidth=Math.min(138,44+room.label.length*4.2);
       let position=null;
       if (relevant) {
         for (const anchor of anchors) {
@@ -353,7 +353,7 @@ export function officeScene(host, labels, onSelect, onMessage, onDisplay, reques
           const left=(temp.x*.5+.5)*width, top=(.5-temp.y*.5)*height;
           if (left<labelWidth/2+9 || left>width-labelWidth/2-9 || top<75 || top>height-74) continue;
           if (avatar && Math.abs(left-avatarX)<labelWidth/2+width*.07 && Math.abs(top-avatarY)<height*.16) continue;
-          const overlaps=boxes.some(item=>Math.abs(item.left-left)<(labelWidth+item.width)/2 && Math.abs(item.top-top)<24);
+          const overlaps=boxes.some(item=>Math.abs(item.left-left)<(labelWidth+item.width)/2+10 && Math.abs(item.top-top)<28);
           if (overlaps && !focused) continue;
           position={left,top,width:labelWidth};
           break;

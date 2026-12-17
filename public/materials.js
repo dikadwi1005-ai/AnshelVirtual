@@ -21,6 +21,15 @@ export function emission(value,level=.35) {
 }
 
 export function objectMaterial(source,prop) {
+  if (source.userData?.procedural) {
+    const role=source.userData.tintRole;
+    if (role==='wood') return finish(woodColors[prop.wood] ?? woodColors.medium,.52,.05);
+    if (role==='accent') {
+      const tone=mix(prop.accent,'#1b2838',.22);
+      return finish('#'+tone.getHexString(),.86,.04);
+    }
+    return source;
+  }
   const name=source.name.toLowerCase();
   if (source.map) {
     const key='map|'+source.uuid;

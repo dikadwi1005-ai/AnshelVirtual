@@ -29,7 +29,7 @@ const clockFormat = new Intl.DateTimeFormat('id-ID',{timeZone:timezone,hour:'2-d
 const dateFormat = new Intl.DateTimeFormat('id-ID',{timeZone:timezone,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const team = id => divisions.find(person=>person.id===id);
 
-let panel = null, selected = null, selectedRoom = null;
+let panel = null, selected = null, selectedRoom = null, taskTab = 'queue';
 let workstation = null;
 let workstationPreview = null;
 let scene, office, poller, refreshing, toastTimer, clockOffset = 0;
@@ -454,8 +454,8 @@ function renderSettings() {
 }
 
 function renderMonitoring() {
-  title('Data aktual · 4 bot aktif','Monitor aktivitas');
-  const watched=['management','operations','administration','hr'];
+  title('Data aktual · 12 divisi','Monitor kantor');
+  const watched=divisions.map(d=>d.id);
   const names=watched.map(id=>team(id)).filter(Boolean);
   const snapshot=office;
   const overview=stats([
@@ -565,18 +565,41 @@ function render() {
   }
   if (panel==='tasks') {
     const queued = office.counts.queued ?? 0;
-    title(queued+' dalam antrean','Tugas');
+    const running = office.counts.running ?? 0;
+    const completed = office.counts.completed ?? 0;
+    const blocked = (office.counts.blocked ?? 0) + (office.counts.failed ?? 0);
+    title(queued+' antre · '+running+' berjalan','Pusat Tugas');
+    const tabBar='<div class="panel-tabs" role="tablist">'+
+      [['queue','Antrean & Daftar'],['projects','Proyek'],['audit','Aktivitas']].map(([id,label])=>
+        '<button type="button" role="tab" class="panel-tab'+(taskTab===id?' active':'')+'" data-task-tab="'+id+'" aria-selected="'+String(taskTab===id)+'">'+label+'</button>'
+      ).join('')+'</div>';
+    if (taskTab==='projects') {
+      const projects = new Map();
+      for (const row of office.projects) {
+        if (!projects.has(row.project)) projects.set(row.project,[]);
+        projects.get(row.project).push([statusNames[row.status],row.count]);
+      }
+      $('panel-content').innerHTML = tabBar + (projects.size ?
+        '<ul class="task-list">'+[...projects].map(([name,rows])=>
+          '<li class="task-card"><strong>'+escape(name)+'</strong>'+stats(rows)+'</li>').join('')+'</ul>' :
+        '<p class="status-text">Isi nama proyek saat membuat tugas untuk melihat ringkasannya di sini.</p>');
+      return;
+    }
+    if (taskTab==='audit') {
+      $('panel-content').innerHTML = tabBar + renderAudit(office.audit);
+      return;
+    }
+    const summary='<div class="kpi-grid">'+
+      '<div class="kpi"><b>'+queued+'</b><span>Antre</span></div>'+
+      '<div class="kpi"><b>'+running+'</b><span>Jalan</span></div>'+
+      '<div class="kpi"><b>'+completed+'</b><span>Selesai</span></div>'+
+      '<div class="kpi"><b>'+blocked+'</b><span>Kendala</span></div>'+
+    '</div>';
     const supported = [['diagnostic','diagnostik'],['draft','draf AI']]
       .filter(([kind])=>office.capabilities.includes(kind)).map(([,label])=>label);
-    const worker = !office.worker ? 'Belum ada sinyal worker dalam 40 detik. Worker draf dapat menunggu jadwal berikutnya.' : supported.length ?
-      'Worker menerima '+supported.join(' dan ')+'.' : 'Worker belum melaporkan jenis pekerjaan yang didukung.';
-    const lastSeen=Number(office.workerLastSeenAt);
-    const overdue=Object.values(office.overdueQueueByDivision ?? {}).reduce((total,count)=>total+Number(count),0);
-    const evidence=[
-      lastSeen>0 && lastSeen<=office.now ? 'Sinyal terakhir '+dateFormat.format(lastSeen)+' WIB.' : 'Waktu sinyal terakhir belum tersedia.',
-      overdue>0 ? overdue+' tugas sudah antre sedikitnya dua jam.' : '',
-    ].filter(Boolean).join(' ');
-    $('panel-content').innerHTML='<p class="status-text">'+worker+' '+evidence+'</p>'+renderTasks(office.tasks);
+    const worker = !office.worker ? 'Worker sedang idle / menunggu jadwal otomatis.' : supported.length ?
+      'Worker aktif ('+supported.join(' & ')+').' : 'Worker terhubung.';
+    $('panel-content').innerHTML=tabBar+summary+'<p class="status-text">'+worker+'</p>'+renderTasks(office.tasks);
     return;
   }
   title('Log audit','Aktivitas');
@@ -586,6 +609,7 @@ function render() {
 $('panel-content').addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if (!button) return;
+  if (button.dataset.taskTab) { taskTab=button.dataset.taskTab; return render(); }
   if (button.dataset.district) return scene?.focusDistrict(button.dataset.district);
   if (button.id==='minimize-display') return scene?.closeDisplay();
   if (button.dataset.workstation) return openWorkstation({room:button.dataset.workstation});

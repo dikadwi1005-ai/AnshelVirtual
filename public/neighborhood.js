@@ -56,46 +56,69 @@ export async function addBuildings(scene,loadModel) {
     if (!sets.has(parent)) sets.set(parent,[]);
     sets.get(parent).push({position,size,angle,tint,opening});
   }
-  const [plaster,bronze,steel]=['#e5d8bc','#936746','#253e48'];
+  const [plaster,bronze,steel,slate]=['#dce3e8','#b07c52','#1e2d3b','#2b3b4c'];
   function window(x,z,y,width,angle) {
-    for(const dy of [-.66,.66]) shell.add(steel,x,y+dy,z,width+.16,.09,.15,angle);
+    for(const dy of [-.92,.92]) shell.add(steel,x,y+dy,z,width+.16,.09,.18,angle);
     for(const dx of [-width/2,width/2])
-      shell.add(steel,x+dx*Math.cos(angle),y,z-dx*Math.sin(angle),.09,1.41,.15,angle);
-    shell.add('#bfd9d4',x,y,z,width,1.25,.07,angle,'box','glass');
-    shell.add(steel,x,y,z,.06,1.23,.2,angle);
+      shell.add(steel,x+dx*Math.cos(angle),y,z-dx*Math.sin(angle),.09,1.94,.18,angle);
+    shell.add('#6ab2c7',x,y,z,width,1.76,.07,angle,'box','glass');
+    shell.add('#ffdfad',x,y-.1,z,width*.86,1.42,.03,angle,'box','glow');
+    shell.add(steel,x,y,z,.05,1.76,.21,angle);
   }
   for (const {box:[l,t,r,b]} of officeEnvelope) {
     const x=(l+r)/2,z=(t+b)/2,long=r-l>b-t;
     const width=long?r-l:b-t, angle=long?0:Math.PI/2;
-    shell.add(plaster,x,.47,z,width,.94,.38,angle);
-    shell.add(plaster,x,2.96,z,width,1.06,.38,angle);
-    const bays=Math.max(1,Math.round(width/3));
+    // Architectural dark granite plinth + clean upper fascia band
+    shell.add(slate,x,.34,z,width,.68,.42,angle);
+    shell.add(plaster,x,3.18,z,width,.76,.40,angle);
+    shell.add(bronze,x,2.76,z,width+.08,.11,.46,angle);
+    const bays=Math.max(1,Math.round(width/3.2));
     for(let i=0;i<bays;i++) {
       const offset=-width/2+(i+.5)*width/bays;
       const wx=x+Math.cos(angle)*offset,wz=z+Math.sin(angle)*offset;
-      window(wx,wz,1.68,width/bays-.67,angle);
+      window(wx,wz,1.68,width/bays-.58,angle);
       const pillar=offset-width/bays/2;
-      shell.add(plaster,x+Math.cos(angle)*pillar,1.72,z+Math.sin(angle)*pillar,.55,3.44,.48,angle);
+      shell.add(slate,x+Math.cos(angle)*pillar,1.78,z+Math.sin(angle)*pillar,.46,3.56,.48,angle);
     }
   }
-  // Continuous roof plate with parapets, internal skylight and screened services.
-  shell.add('#44565d',0,3.56,0,50.5,.29,44.15);
-  shell.add('#a07254',0,3.83,0,50.7,.15,44.32);
-  shell.add('#53686f',0,3.94,0,49.9,.12,43.55);
-  for(const z of [-21.8,21.8]) shell.add('#31454a',0,4.06,z,50.7,.41,.27);
-  for(const x of [-25.13,25.13]) shell.add('#31454a',x,4.06,0,.27,.41,43.6);
-  shell.add('#70868b',0,4.10,-.8,10.8,.37,6.5);
-  for(let x=-4;x<=4;x+=2) shell.add('#314f59',x,4.32,-.8,1.87,.13,5.65);
-  for(const x of [12.5,16.3,20.1]) {
-    shell.add('#657477',x,4.42,-15.1,2.8,.91,2.6);
-    for(let z=-16;z<=-14;z+=.39) shell.add('#31454a',x,4.89,z,2.32,.08,.10);
+  // Modern architectural roof slab, dark aluminum parapet, teal accent trim, glass atrium skylight, solar arrays & rooftop garden
+  shell.add('#253545',0,3.62,0,50.8,.28,44.4);
+  shell.add('#3a4e61',0,3.84,0,50.0,.16,43.6);
+  for(const z of [-21.9,21.9]) {
+    shell.add(steel,0,4.08,z,50.8,.48,.32);
+    shell.add('#5fd9c3',0,3.86,z+(z>0?.18:-.18),50.4,.07,.06,0,'box','glow');
   }
-  shell.add(steel,-1.8,2.73,22.59,5.8,.31,2.55);
-  shell.add('#a37a57',-1.8,2.54,22.59,5.5,.08,2.4);
-  for(const x of [-4.43,.83]) shell.add(steel,x,1.28,23.56,.22,2.56,.22);
-  shell.add(steel,-1.8,2.23,21.65,3.28,.16,.19);
-  for(const x of [-3.42,-.18]) shell.add(steel,x,1.09,21.65,.14,2.18,.17);
-  paths.add('#9d9b90',-1.8,.006,22.65,5.7,.045,2.65);
+  for(const x of [-25.2,25.2]) {
+    shell.add(steel,x,4.08,0,.32,.48,43.8);
+    shell.add('#5fd9c3',x+(x>0?.18:-.18),3.86,0,.06,.07,43.6,0,'box','glow');
+  }
+  // Central architectural glass skylight over Atrium
+  shell.add(steel,0,4.14,-.8,11.2,.36,6.8);
+  shell.add('#8ed4e6',0,4.34,-.8,10.4,.12,6.0,0,'box','glass');
+  for(let x=-4.5;x<=4.5;x+=1.8) shell.add(steel,x,4.38,-.8,.12,.18,6.4);
+  // Rooftop solar panel arrays (West wing)
+  for (const sx of [-19,-14,-9]) {
+    for (const sz of [-14,-8]) {
+      shell.add('#1f3b5c',sx,4.24,sz,3.8,.08,2.4);
+      shell.add('#89b4d8',sx,4.29,sz,3.5,.02,2.1);
+    }
+  }
+  // Rooftop green garden terrace strips (South-West)
+  shell.add('#446b4b',-15,4.02,11,11,.22,6);
+  shell.add('#5b8a5c',-15,4.16,11,10.2,.14,5.2);
+  // Screened HVAC units (North-East)
+  for(const x of [12.5,16.3,20.1]) {
+    shell.add('#4f6270',x,4.38,-15.1,2.7,.82,2.5);
+    for(let z=-16;z<=-14;z+=.39) shell.add(steel,x,4.82,z,2.32,.08,.10);
+  }
+  // Cantilevered architectural entrance marquee
+  shell.add(steel,-1.8,2.78,22.8,6.6,.28,3.0);
+  shell.add(bronze,-1.8,2.60,22.8,6.2,.08,2.7);
+  shell.add('#fff0cc',-1.8,2.54,22.8,4.6,.04,1.2,0,'box','glow');
+  for(const x of [-4.7,1.1]) shell.add(steel,x,1.34,23.9,.22,2.68,.22);
+  shell.add(steel,-1.8,2.28,21.65,3.4,.16,.20);
+  for(const x of [-3.48,-.12]) shell.add(steel,x,1.12,21.65,.14,2.24,.18);
+  paths.add('#9ca5ab',-1.8,.006,22.8,6.4,.045,3.0);
 
   for(const home of homes) {
     const w=home.width,d=home.depth, height=home.variant===1?3.27:2.77;
@@ -110,11 +133,8 @@ export async function addBuildings(scene,loadModel) {
       const [x,z]=home.point(u,v);
       placeModel(importedInterior,name,[x,y,z],size,home.angle+rotation);
     };
-    const shellSize=[w+.35,home.variant===3?5.7:4.65,d+.4];
     const entry=home.doorOffset, left=entry-houseDoor.width/2, right=entry+houseDoor.width/2;
-    placeModel(importedExterior,'district/building-type-'+houseFronts[home.variant].model,[home.x,.06,home.z],
-      shellSize,home.angle+Math.PI,homeStyle.facade,
-      [entry/shellSize[0],houseDoor.width/shellSize[0],(houseDoor.height+.14)/shellSize[1]]);
+    // Custom architectural home facade (homeParts) renders directly — no broken GLB slicing.
     asset('furniture/loungesofa',-w*.24,.145,.55,[2.22,.94,.94]);
     asset('furniture/tablecoffee',-w*.24,.145,2.25,[1.22,.38,.47]);
     asset('district/bedsingle',w*.24,.145,-d*.28,[1.55,.71,2.29]);
@@ -143,9 +163,16 @@ export async function addBuildings(scene,loadModel) {
     for(const side of [-1,1]) {
       local(homeParts,wall,side*w/2,.55,0,.28,1.1,d);
       local(homeParts,wall,side*w/2,height-.36,0,.28,.72,d);
+      // Framed glowing side windows
+      local(homeParts,'#ffe4b5',side*(w/2+.02),1.55,0,.06,1.1,d*.52,0,'box','glow');
+      local(homeParts,steel,side*(w/2+.04),1.55,0,.08,1.18,.08);
     }
     for (const [start,end] of [[-w/2,left],[right,w/2]]) {
       local(homeParts,wall,(start+end)/2,height/2,d/2,end-start,height,.29);
+      if (end-start>1.8) {
+        local(homeParts,'#ffe4b5',(start+end)/2,1.52,d/2+.15,Math.min(1.4,(end-start)*.55),1.05,.05,0,'box','glow');
+        local(homeParts,steel,(start+end)/2,2.08,d/2+.16,Math.min(1.52,(end-start)*.6),.08,.09);
+      }
       local(rooms,wall,(start+end)/2,.43,d/2,end-start,.66,.22);
     }
     local(homeParts,wall,entry,(height+houseDoor.height+.12)/2,d/2,
@@ -186,12 +213,12 @@ export async function addBuildings(scene,loadModel) {
     paths.add('#aaa99d',x,.024,42.2,2.5,.08,3.2);
   }
   for(const side of [-1,1]) {
-    paths.add('#46525c',side*36.9,-.018,-.55,2.7,.07,69);
-    paths.add('#9da79a',side*39,-.008,-.56,1.85,.07,69);
-    for(let z=-29;z<30;z+=6) paths.add('#bdad84',side*36.9,.026,z,.07,.026,1.6);
+    paths.add('#303c4a',side*36.9,-.018,-.55,2.7,.07,69);
+    paths.add('#9ca7a9',side*39,-.008,-.56,1.85,.07,69);
+    for(let z=-29;z<30;z+=6) paths.add('#d2d8c9',side*36.9,.026,z,.07,.026,1.6);
   }
-  paths.add('#46525c',0,-.018,-31.55,76.5,.07,3.05);
-  paths.add('#a0a79d',0,-.007,-34,80,.075,1.88);
+  paths.add('#303c4a',0,-.018,-31.55,76.5,.07,3.05);
+  paths.add('#9ca7a9',0,-.007,-34,80,.075,1.88);
   for(const side of [-1,1]) {
     paths.add('#57655e',side*34.95,.001,-.7,.24,.038,60);
     for(let z=-25;z<25;z+=8) paths.add('#465753',side*34.95,.026,z,.34,.026,.57);
@@ -204,7 +231,7 @@ export async function addBuildings(scene,loadModel) {
     paths.add(steel,x,1.17,z,.095,2.34,.095);
     paths.add('#fff1b3',x,2.36,z,.33,.16,.33,0,'tile','glow');
   }
-  paths.add('#7e9a6b',0,-.022,-27.1,13.5,.08,3.15);
+  paths.add('#6d915c',0,-.022,-27.1,13.5,.08,3.15);
   paths.add('#997958',-3.25,.30,-27.05,2.3,.16,.49);
   paths.add('#997958',3.25,.30,-27.05,2.3,.16,.49);
   shell.build(); rooms.build(); paths.build(); homeParts.build(); fallback.build();
@@ -215,16 +242,12 @@ export async function addBuildings(scene,loadModel) {
     for(const result of loaded) {
       const [asset,sets]=result.value;
       for(const [group,placements] of sets) {
-        if (!placements[0].opening) batchDistrictModels(group,asset,placements);
-        else for(const part of placements) {
-          const restored=openHouseFacade(asset,...part.opening);
-          restored.scene.traverse(mesh=>{if (mesh.isMesh) adjustedGeometry.add(mesh.geometry);});
-          batchDistrictModels(group,restored,[part]);
-        }
+        batchDistrictModels(group,asset,placements);
       }
     }
   }
-  homeShell.visible=fallbackInterior.visible=missing;
+  homeShell.visible=true;
+  fallbackInterior.visible=missing;
   const canvas=document.createElement('canvas');
   canvas.width=640; canvas.height=96;
   const ink=canvas.getContext('2d');

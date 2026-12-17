@@ -5,8 +5,8 @@ import { employeeProfile } from './employee-profiles.js';
 const fabricMaps=new Map();
 
 export function handGrip(bone,side,target) {
-  // The GLB arm bone starts at the shoulder. Its distal mesh occupies x=.21–.28 in bone space.
-  return bone.localToWorld(target.set(side*.244,-.027,.064));
+  // Custom procedural arm bone rests downward along -Y with hand around y = -0.38.
+  return bone.localToWorld(target.set(side*.025,-.375,.045));
 }
 
 function fabricMap(map, profile) {
