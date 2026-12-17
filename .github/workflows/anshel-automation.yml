@@ -1,0 +1,126 @@
+name: Anshel Native Automation (Pengganti n8n)
+
+on:
+  schedule:
+    # Tiap 15 menit (Lead Hunter + Flight Tracker + Gmail Flight Alerts + Studio)
+    - cron: '*/15 * * * *'
+    # Tiap jam (Auto Office dispatch + ringkasan sore WIB)
+    - cron: '0 * * * *'
+    # Senin-Jumat 12:00 WIB (05:00 UTC) - Obrolan virtual siang Auto Office
+    - cron: '0 5 * * 1-5'
+    # Senin-Jumat 09:00-16:40 WIB (02:00-09:40 UTC) tiap 20 menit - Draf Gemini terjadwal
+    - cron: '*/20 2-9 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Pilih tugas yang dijalankan'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - automation-15m
+          - auto-office-hourly
+          - auto-office-checkin
+          - gemini-scheduled-draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anshel-native-automation-${{ github.event.schedule || github.event.inputs.task || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_URL: ${{ vars.ANSHEL_API_URL || 'https://anshel-virtual.vercel.app' }}
+      AUTOMATION_TOKEN: ${{ secrets.ANSHEL_AUTOMATION_TOKEN }}
+    steps:
+      - name: Periksa konfigurasi secret
+        id: check
+        run: |
+          if [ -z "$AUTOMATION_TOKEN" ]; then
+            echo "ANSHEL_AUTOMATION_TOKEN belum diatur di GitHub Secrets. Melewati eksekusi tanpa error."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Lead Hunter, Flight Tracker, Gmail Alerts, dan Studio (tiap 15 menit)
+        if: >-
+          steps.check.outputs.configured == 'true' &&
+          (github.event.schedule == '*/15 * * * *' ||
+           github.event.inputs.task == 'all' ||
+           github.event.inputs.task == 'automation-15m')
+        run: |
+          set -euo pipefail
+          echo "-> POST /api/integrations/automation/run"
+          curl -fsS -m 55 -X POST "$API_URL/api/integrations/automation/run" \
+            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo ""
+          echo "-> POST /api/integrations/automation/gmail-poll"
+          curl -fsS -m 45 -X POST "$API_URL/api/integrations/automation/gmail-poll" \
+            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo ""
+          echo "-> POST /api/integrations/studio-tick (opsional)"
+          status=$(curl -sS -m 30 -o /tmp/studio.json -w '%{http_code}' -X POST "$API_URL/api/integrations/studio-tick" \
+            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "studio-tick HTTP $status"
+          if [ "$status" != "200" ] && [ "$status" != "404" ]; then
+            cat /tmp/studio.json
+            exit 1
+          fi
+
+      - name: Auto Office - Cek hasil kerja tiap jam & ringkasan sore
+        if: >-
+          steps.check.outputs.configured == 'true' &&
+          (github.event.schedule == '0 * * * *' ||
+           github.event.inputs.task == 'all' ||
+           github.event.inputs.task == 'auto-office-hourly')
+        run: |
+          set -euo pipefail
+          echo "-> POST /api/integrations/office-group/dispatch"
+          curl -fsS -m 45 -X POST "$API_URL/api/integrations/office-group/dispatch" \
+            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo ""
+
+      - name: Auto Office - Obrolan virtual siang (12:00 WIB)
+        if: >-
+          steps.check.outputs.configured == 'true' &&
+          (github.event.schedule == '0 5 * * 1-5' ||
+           github.event.inputs.task == 'all' ||
+           github.event.inputs.task == 'auto-office-checkin')
+        run: |
+          set -euo pipefail
+          echo "-> POST /api/integrations/office-group/checkin"
+          curl -fsS -m 45 -X POST "$API_URL/api/integrations/office-group/checkin" \
+            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo ""
+
+      - name: Gemini Scheduled Draft Worker (maks 3 draf/hari)
+        if: >-
+          steps.check.outputs.configured == 'true' &&
+          (github.event.schedule == '*/20 2-9 * * 1-5' ||
+           github.event.inputs.task == 'all' ||
+           github.event.inputs.task == 'gemini-scheduled-draft')
+        run: |
+          set -euo pipefail
+          echo "-> POST /api/integrations/worker/run-scheduled"
+          curl -fsS -m 55 -X POST "$API_URL/api/integrations/worker/run-scheduled" \
+            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo ""
