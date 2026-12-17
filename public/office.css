@@ -50,7 +50,7 @@ h1,h2,h3,.brand,.clock{font-family:'Space Grotesk',sans-serif}
 .worker-status{min-height:29px;padding:5px 9px;gap:6px;font-size:11px;color:var(--muted)}
 .worker-status i{flex:none}
 .actions{bottom:20px;left:50%;transform:translateX(-50%);padding:4px;gap:3px}
-.nav-button{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;font-weight:700;white-space:nowrap}
+.nav-button{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;font-weight:700;white-space:nowrap;text-decoration:none}
 .studio-tabs{padding-bottom:10px;border-bottom:1px solid #3d5268}
 #studio-body{padding-top:14px}
 #studio-body h3{margin:12px 0 8px;font-size:1rem}
