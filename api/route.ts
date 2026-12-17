@@ -12,6 +12,14 @@ import { AutomationFault } from '../server/automation-domain.ts';
 import { officeAutomationWork, ownerAutomationAction, runOfficeAutomation, finishLeadAnalysis, ingestPriceAlert, ingestGmailFlightAlert } from '../server/automation-service.ts';
 import { handleAutomationCallback } from '../server/automation-commands.ts';
 import { setupAutomationScheduler, configureAutomationCallbacks, prepareAlyaCallbackWorkflow, callbackSecret } from '../server/automation-n8n.ts';
+import {
+  configureNativeTelegramWebhook,
+  handleDirectTelegramWebhook,
+  pollNativeGmailFlightAlerts,
+  runNativeAutomationTick,
+  runNativeScheduledDraftWorker,
+  telegramWebhookSecret,
+} from '../server/native-automation.ts';
 
 // Server-side only. Credentials must be configured in Vercel Environment Variables.
 let store;
@@ -70,6 +78,12 @@ async function route(request, injectedStore = null, env = process.env) {
       return respond(await handleAutomationCallback(office,env,{chatId:callback.message?.chat?.id,userId:callback.from?.id,
         callbackId:callback.id,data:callback.data}));
     }
+    if (path==='/api/telegram-webhook/management' && post) {
+      const secretBase = env.TELEGRAM_WEBHOOK_SECRET || env.N8N_TOKEN;
+      if (!validSecret(secretBase) || !equal(request.headers.get('x-telegram-bot-api-secret-token'), telegramWebhookSecret(env, 'management')))
+        throw new Fault(403,'Webhook Telegram ditolak.');
+      return respond(await handleDirectTelegramWebhook(office, env, await readJson(request)));
+    }
 
     if (path === '/api/session' && request.method === 'GET') return respond({authenticated:authed});
     if (path === '/api/login' && post) {
@@ -104,6 +118,18 @@ async function route(request, injectedStore = null, env = process.env) {
       if (path==='/api/integrations/automation/tick') {
         if (Object.keys(await readJson(request)).length) throw new Fault(400,'Tick tidak menerima input.');
         return respond(await runOfficeAutomation(office,env));
+      }
+      if (path==='/api/integrations/automation/run') {
+        if (Object.keys(await readJson(request)).length) throw new Fault(400,'Run tidak menerima input.');
+        return respond(await runNativeAutomationTick(office,env));
+      }
+      if (path==='/api/integrations/automation/gmail-poll') {
+        if (Object.keys(await readJson(request)).length) throw new Fault(400,'Gmail poll tidak menerima input.');
+        return respond(await pollNativeGmailFlightAlerts(office,env));
+      }
+      if (path==='/api/integrations/worker/run-scheduled') {
+        if (Object.keys(await readJson(request)).length) throw new Fault(400,'Worker jadwal tidak menerima input.');
+        return respond(await runNativeScheduledDraftWorker(office,env));
       }
       if (path==='/api/integrations/automation/lead-result') {
         const input=await readJson(request);
@@ -189,6 +215,15 @@ async function route(request, injectedStore = null, env = process.env) {
       const jihan=await configureAutomationCallbacks(env);
       const alya=await prepareAlyaCallbackWorkflow(env);
       return respond({jihan,alya});
+    }
+    if (path==='/api/automation/native-setup' && post) {
+      if (Object.keys(await readJson(request)).length) throw new Fault(400,'Konfigurasi native tidak menerima input.');
+      const alya=await configureNativeTelegramWebhook(env);
+      let jihan={division:'marketing',callbackConfigured:false,skipped:true};
+      if (configuredOfficeBots(env).parsed.marketing) {
+        jihan=await configureAutomationCallbacks(env);
+      }
+      return respond({mode:'native',alya,jihan});
     }
     if (path==='/api/automation/scheduler' && post) {
       const input=await readJson(request);
