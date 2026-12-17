@@ -175,7 +175,7 @@ export async function handleDirectTelegramWebhook(office, env, update, { divisio
     const userText = privMsg.text.trim().slice(0, 1000);
     const prompt = [
       personaLine,
-      'Ini adalah chat pribadi (DM) langsung dengan Bos Dika; untuk tugas tim formal ingatkan bahwa koordinasi utama ada di grup kantor.',
+      'Ini adalah chat pribadi (DM) langsung dengan Bos Dika. Jawab santai, natural, dan langsung menanggapi obrolan atau permintaannya tanpa terus-menerus menyuruh pindah ke grup.',
       'Jika pesan berupa /start, sambut Bos Dika dengan singkat dan ramah sesuai karaktermu.',
       'Balas singkat dan natural dalam bahasa Indonesia (maksimal 3-4 kalimat).',
       '',

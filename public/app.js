@@ -437,7 +437,20 @@ function renderSettings() {
     '<div class="days" aria-label="Hari kerja">'+['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map((day,i)=>
       '<label><input type="checkbox" name="day" value="'+i+'"'+(schedule.days.includes(i)?' checked':'')+'> '+day+'</label>').join('')+'</div>'+
     '<label>Tanggal libur <span>YYYY-MM-DD, pisahkan dengan koma</span><textarea name="holidays" rows="2">'+escape(schedule.holidays.join(', '))+'</textarea></label>'+
-    '<button type="submit" class="primary">Simpan pengaturan</button><button type="button" id="logout">Keluar</button></form>';
+    '<button type="submit" class="primary">Simpan pengaturan</button>'+
+    '<button type="button" id="setup-telegram-bots">Aktifkan Semua Bot Telegram</button>'+
+    '<p class="status-text" id="setup-telegram-status" hidden></p>'+
+    '<button type="button" id="logout">Keluar</button></form>';
+  $('setup-telegram-bots')?.addEventListener('click',async()=>{
+    const btn=$('setup-telegram-bots'), out=$('setup-telegram-status');
+    btn.disabled=true; out.hidden=false; out.textContent='Mendaftarkan webhook semua bot…';
+    try {
+      const res=await api('/api/automation/native-setup',{method:'POST',body:'{}'});
+      out.textContent='Berhasil! '+(res.totalConfigured ?? 1)+' bot Telegram aktif.';
+    } catch (error) {
+      out.textContent='Gagal: '+(error.message||'Coba lagi.');
+    } finally { btn.disabled=false; }
+  });
 }
 
 function renderMonitoring() {
