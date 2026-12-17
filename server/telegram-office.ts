@@ -104,9 +104,8 @@ export function configuredOfficeBots(env) {
  * Chat permission does not imply external publishing or worker execution.
  */
 export function enabledOfficeDivisions(env) {
-  const connected=new Set(configuredOfficeBots(env).configured);
-  return [...automaticOfficeDivisions,
-    ...['marketing','research','social'].filter(id=>connected.has(id))];
+  const connected=configuredOfficeBots(env).configured;
+  return [...new Set([...automaticOfficeDivisions,...connected])];
 }
 /** Optional Telegram typing hint, never a second message and never a proof of work. */
 export async function sendOfficeBotTyping(env,division,fetchImpl=fetch) {
