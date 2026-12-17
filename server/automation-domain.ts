@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { reserveSourceBudget } from './automation-budget.ts';
-import { flightEmailStatus, recordFlightEmail } from './automation-flight-email.ts';
 
 export class AutomationFault extends Error {
   status: number;
@@ -370,8 +369,6 @@ export function automationOperation(current,input,now=Date.now()) {
       watch.summaryDay=day;
     }
     result={ok:true};
-  } else if (input.action==='flight-email') {
-    result=recordFlightEmail(state,input,now,enqueue);
   } else if (input.action==='outbox-claim') {
     result=null;
     for (const item of state.outbox) {
@@ -397,7 +394,7 @@ export function automationOperation(current,input,now=Date.now()) {
     result=!prior;
     if (!prior) state.commands.push({key:input.key,at:now});
   } else throw new AutomationFault('Tindakan automation tidak dikenal.');
-  if (!['view','claim','outbox-claim','outbox-finish','source','source-budget','discovery','finish','command','lead-ingest','flight-ingest','flight-email','usage','lead-stage','daily-summary'].includes(input.action))
+  if (!['view','claim','outbox-claim','outbox-finish','source','source-budget','discovery','finish','command','lead-ingest','flight-ingest','usage','lead-stage','daily-summary'].includes(input.action))
     log(state,module ?? (input.action.startsWith('lead')?'leads':'flights'),input.action,now,{id:input.id ?? null});
   state.commands=state.commands.filter(command=>command.at>now-7*86400000).slice(-5000);
   state.snapshots=state.snapshots.filter(row=>row.observedAt>now-180*86400000).slice(-20000);
@@ -415,7 +412,6 @@ export function automationView(state,now) {
     sixHours:copy.leads.filter(l=>now-l.publishedAt<=6*3600000).length,
     ...Object.fromEntries(leadStates.map(status=>[status,copy.leads.filter(lead=>lead.status===status).length]))};
   copy.now=now;
-  copy.flightEmail=flightEmailStatus(state,now);
   return copy;
 }
 export function formatLead(lead,now) {

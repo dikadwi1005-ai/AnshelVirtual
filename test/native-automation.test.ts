@@ -5,7 +5,6 @@ import {
   callGemini,
   extractTelegramGroupPayload,
   handleDirectTelegramWebhook,
-  pollNativeGmailFlightAlerts,
   runNativeScheduledDraftWorker,
   telegramWebhookSecret,
 } from '../server/native-automation.ts';
@@ -155,13 +154,6 @@ test('runNativeScheduledDraftWorker claims draft, calls Gemini, and finishes tas
   assert.equal(result.status, 'completed');
   assert.equal(finishedPayload.status, 'completed');
   assert.match(finishedPayload.output, /Draf Ringkasan SEO BCIFT/);
-});
-
-test('pollNativeGmailFlightAlerts skips cleanly when Gmail OAuth env vars are absent', async () => {
-  const result = await pollNativeGmailFlightAlerts({}, TEST_ENV);
-  assert.equal(result.ok, true);
-  assert.equal(result.skipped, true);
-  assert.equal(result.reason, 'gmail-not-configured');
 });
 
 test('handleDirectTelegramWebhook ignores non-avt callback queries cleanly', async () => {

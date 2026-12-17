@@ -9,13 +9,12 @@ import { validPresence } from '../server/office-presence.ts';
 import { createNationCity } from '../server/nation-city.ts';
 import { notifyAutomation, ownerAutomation, runAutomation } from '../server/studio-schedule.ts';
 import { AutomationFault } from '../server/automation-domain.ts';
-import { officeAutomationWork, ownerAutomationAction, runOfficeAutomation, finishLeadAnalysis, ingestPriceAlert, ingestGmailFlightAlert } from '../server/automation-service.ts';
+import { officeAutomationWork, ownerAutomationAction, runOfficeAutomation, finishLeadAnalysis } from '../server/automation-service.ts';
 import { handleAutomationCallback } from '../server/automation-commands.ts';
 import { setupAutomationScheduler, configureAutomationCallbacks, prepareAlyaCallbackWorkflow, callbackSecret } from '../server/automation-n8n.ts';
 import {
   configureNativeTelegramWebhook,
   handleDirectTelegramWebhook,
-  pollNativeGmailFlightAlerts,
   runNativeAutomationTick,
   runNativeScheduledDraftWorker,
   telegramWebhookSecret,
@@ -123,10 +122,6 @@ async function route(request, injectedStore = null, env = process.env) {
         if (Object.keys(await readJson(request)).length) throw new Fault(400,'Run tidak menerima input.');
         return respond(await runNativeAutomationTick(office,env));
       }
-      if (path==='/api/integrations/automation/gmail-poll') {
-        if (Object.keys(await readJson(request)).length) throw new Fault(400,'Gmail poll tidak menerima input.');
-        return respond(await pollNativeGmailFlightAlerts(office,env));
-      }
       if (path==='/api/integrations/worker/run-scheduled') {
         if (Object.keys(await readJson(request)).length) throw new Fault(400,'Worker jadwal tidak menerima input.');
         return respond(await runNativeScheduledDraftWorker(office,env));
@@ -135,10 +130,6 @@ async function route(request, injectedStore = null, env = process.env) {
         const input=await readJson(request);
         return respond(await finishLeadAnalysis(office,input.job,input.response));
       }
-      if (path==='/api/integrations/automation/price-alert')
-        return respond(await ingestPriceAlert(office,env,await readJson(request)));
-      if (path==='/api/integrations/automation/gmail-flight-alert')
-        return respond(await ingestGmailFlightAlert(office,env,await readJson(request)));
       if (path==='/api/integrations/automation/callback')
         return respond(await handleAutomationCallback(office,env,await readJson(request)));
       if (path==='/api/integrations/studio-tick') {

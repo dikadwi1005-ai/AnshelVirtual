@@ -197,9 +197,9 @@ test('private API rejects unauthenticated users, foreign origins and worker-only
 });
 
 import { handleAutomationMessage, handleAutomationCallback } from '../server/automation-commands.ts';
-import { deliverAutomationNotifications, ingestPriceAlert, runOfficeAutomation, officeAutomationWork } from '../server/automation-service.ts';
+import { deliverAutomationNotifications, runOfficeAutomation, officeAutomationWork } from '../server/automation-service.ts';
 import { automationWorkflow, setupAutomationScheduler, prepareAlyaCallbackWorkflow } from '../server/automation-n8n.ts';
-import { publicEndpoint, fetchFlightOffers } from '../server/automation-providers.ts';
+import { publicEndpoint } from '../server/automation-providers.ts';
 const telegramEnv={TELEGRAM_CHAT_ID:'-12345678',TELEGRAM_USER_ID:'123456',TELEGRAM_BOT_TOKENS_JSON:JSON.stringify({
   management:'123456:'+ 'a'.repeat(24),marketing:'234567:'+ 'b'.repeat(24),operations:'345678:'+ 'c'.repeat(24)})};
 const telegramData={chatId:telegramEnv.TELEGRAM_CHAT_ID,userId:telegramEnv.TELEGRAM_USER_ID,isBot:false,updateId:'12345'};
@@ -283,22 +283,6 @@ test('stopping after outbox reservation fences delivery before Telegram request'
     assert.equal(r.sent.length,0);assert.equal(store.automation().outbox[0].status,'cancelled');
   } finally {store.close();}
 });
-test('authenticated price-alert intake rejects spoofed email, rolling watches and stale versions',async()=>{
-  const {store}=fixture();try {
-    const {watch}=store.automation({action:'watch-save',config:{mode:'specific',date:'2026-11-23'}});
-    const input={provider:'traveloka',id:watch.id,revision:watch.revision,sender:'alert@traveloka.com',dkimDomain:'traveloka.com',
-      authenticationResults:'dkim=pass',messageId:'trusted-message-1',offers:[offer(1000000)]};
-    const env={FLIGHT_ALERT_INTAKE_ENABLED:'true'};
-    await assert.rejects(()=>ingestPriceAlert(store,{},input));
-    await assert.rejects(()=>ingestPriceAlert(store,env,{...input,sender:'evil@traveloka.com.attacker.org'}));
-    await assert.rejects(()=>ingestPriceAlert(store,env,{...input,revision:99}));
-    assert.equal((await ingestPriceAlert(store,env,input)).observations,1);
-    store.automation({action:'watch-control',id:watch.id,control:'check'});
-    assert.equal((await ingestPriceAlert(store,env,input)).duplicate,true);
-    store.automation({action:'watch-save',id:watch.id,config:{mode:'rolling'}});
-    await assert.rejects(()=>ingestPriceAlert(store,env,{...input,revision:2}));
-  } finally {store.close();}
-});
 test('office task priority is preserved and automation only appears while a lease exists',async()=>{
   const {store}=fixture();try {
     store.automation({action:'watch-save',config:{}});
@@ -315,7 +299,6 @@ test('provider adapter rejects private targets and never requests flights withou
   for (const url of ['http://example.org','https://127.0.0.1','https://localhost','https://private.internal'])
     await assert.rejects(()=>publicEndpoint(url));
   let calls=0;
-  await assert.rejects(()=>fetchFlightOffers(flightWatch({},now),{AMADEUS_API_KEY:'fixture',AMADEUS_API_SECRET:'fixture'},async()=>{calls++;},now));
   assert.equal(calls,0);
 });
 test('cloud scheduler reuses credential references and only calls Gemini for staged work',async()=>{

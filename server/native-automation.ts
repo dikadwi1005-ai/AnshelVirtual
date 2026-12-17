@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AutomationFault } from './automation-domain.ts';
 import { handleAutomationCallback } from './automation-commands.ts';
-import { finishLeadAnalysis, ingestGmailFlightAlert, runOfficeAutomation } from './automation-service.ts';
+import { finishLeadAnalysis, runOfficeAutomation } from './automation-service.ts';
 import { deliverOfficeNaturalChat, prepareOfficeNaturalChat } from './telegram-natural.ts';
 import { configuredOfficeBots } from './telegram-office.ts';
 
@@ -241,129 +241,6 @@ export async function runNativeScheduledDraftWorker(office, env, { fetchImpl = f
     output: gemini.text,
   });
   return { claimed: true, taskId: task.id, status: 'completed', summary };
-}
-
-function decodeBase64Url(value) {
-  if (typeof value !== 'string' || !value) return '';
-  try {
-    const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
-    return Buffer.from(normalized, 'base64').toString('utf8');
-  } catch {
-    return '';
-  }
-}
-
-function extractGmailBody(payload) {
-  if (!payload) return '';
-  if (payload.mimeType === 'text/plain' && payload.body?.data) {
-    return decodeBase64Url(payload.body.data);
-  }
-  if (Array.isArray(payload.parts)) {
-    for (const part of payload.parts) {
-      const found = extractGmailBody(part);
-      if (found) return found;
-    }
-  }
-  if (payload.body?.data) {
-    return decodeBase64Url(payload.body.data);
-  }
-  return '';
-}
-
-/**
- * Direct replacement for n8n workflow: Anshel · Gmail Flight Alerts · Alya
- */
-export async function pollNativeGmailFlightAlerts(office, env, { fetchImpl = fetch } = {}) {
-  const clientId = String(env?.GMAIL_CLIENT_ID || '').trim();
-  const clientSecret = String(env?.GMAIL_CLIENT_SECRET || '').trim();
-  const refreshToken = String(env?.GMAIL_REFRESH_TOKEN || '').trim();
-  const labelName = String(env?.GMAIL_FLIGHT_ALERT_LABEL || 'Anshel/FlightAlerts').trim();
-
-  if (!clientId || !clientSecret || !refreshToken) {
-    return { ok: true, skipped: true, reason: 'gmail-not-configured' };
-  }
-
-  const tokenRes = await fetchImpl('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: 'refresh_token',
-    }).toString(),
-    signal: AbortSignal.timeout(10000),
-  });
-  const tokenJson = await tokenRes.json().catch(() => null);
-  if (!tokenRes.ok || !tokenJson?.access_token) {
-    await ingestGmailFlightAlert(office, env, {
-      mode: 'status',
-      state: 'auth_error',
-      reason: `Gmail OAuth token HTTP ${tokenRes.status}`,
-    }, fetchImpl);
-    return { ok: false, reason: 'gmail-oauth-failed', status: tokenRes.status };
-  }
-
-  const authHeaders = { Authorization: `Bearer ${tokenJson.access_token}` };
-  const labelsRes = await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/labels', {
-    headers: authHeaders,
-    signal: AbortSignal.timeout(10000),
-  });
-  const labelsJson = await labelsRes.json().catch(() => null);
-  const label = (labelsJson?.labels || []).find((item) => item?.name === labelName);
-  if (!label?.id) {
-    await ingestGmailFlightAlert(office, env, {
-      mode: 'status',
-      state: 'label_missing',
-      reason: `Label ${labelName} belum ditemukan.`,
-    }, fetchImpl);
-    return { ok: true, processed: 0, reason: 'label-missing' };
-  }
-
-  const listRes = await fetchImpl(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(label.id)}&maxResults=5`,
-    { headers: authHeaders, signal: AbortSignal.timeout(10000) }
-  );
-  const listJson = await listRes.json().catch(() => null);
-  const messages = Array.isArray(listJson?.messages) ? listJson.messages : [];
-  if (!messages.length) {
-    await ingestGmailFlightAlert(office, env, {
-      mode: 'status',
-      state: 'ok',
-      reason: 'Tidak ada email alert baru.',
-    }, fetchImpl);
-    return { ok: true, processed: 0 };
-  }
-
-  let processed = 0;
-  for (const item of messages) {
-    const msgRes = await fetchImpl(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(item.id)}?format=full`,
-      { headers: authHeaders, signal: AbortSignal.timeout(10000) }
-    );
-    if (!msgRes.ok) continue;
-    const msg = await msgRes.json().catch(() => null);
-    if (!msg) continue;
-    const hdrs = Array.isArray(msg.payload?.headers) ? msg.payload.headers : [];
-    const header = (name) => hdrs.find((h) => String(h.name || '').toLowerCase() === name)?.value || '';
-    const bodyText = extractGmailBody(msg.payload) || msg.snippet || '';
-    await ingestGmailFlightAlert(
-      office,
-      env,
-      {
-        messageId: String(msg.id || item.id),
-        from: header('from'),
-        subject: header('subject'),
-        date: header('date'),
-        snippet: String(msg.snippet || ''),
-        text: bodyText.slice(0, 6000),
-      },
-      fetchImpl
-    );
-    processed += 1;
-  }
-
-  return { ok: true, processed };
 }
 
 /**
