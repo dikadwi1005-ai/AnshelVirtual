@@ -1,8 +1,7 @@
 import { AutomationFault, formatFlight, formatLead, validateLeadAnalysis, validateLeadPublication } from './automation-domain.ts';
-import { analyzeLead, automationCapabilities, fetchFlightOffers, geminiAnalysis, leadAnalysisRequest } from './automation-providers.ts';
+import { analyzeLead, automationCapabilities, geminiAnalysis, leadAnalysisRequest } from './automation-providers.ts';
 import { configuredOfficeBots, sendOfficeBotMessage } from './telegram-office.ts';
 import { discoverBudgetedLeads } from './automation-lead-sources.ts';
-import { formatFlightEmail, parseGmailFlightAlert } from './automation-flight-email.ts';
 
 const ownerActions=new Set(['view','lead-config','lead-status','lead-candidate','watch-save','watch-route','watch-control']);
 export async function ownerAutomationAction(store,input,env) {
@@ -81,29 +80,8 @@ async function leadTick(store,env,fetchImpl) {
     return {mode:'blocked',reason:safeError(error)};
   }
 }
-async function flightTick(store,env,fetchImpl) {
-  const job=await store.automation({action:'claim',module:'flights'});
-  if (!job) return null;
-  const source='skyscanner';
-  try {
-    const capability=automationCapabilities(env).flights.find(row=>row.id===source);
-    if(!capability.configured) {
-      await store.automation({action:'finish',module:'flights',...job,source,deferred:true,nextAt:Date.now()+3600000,capability:'not-configured'});
-      return {mode:'blocked',reason:capability.reason};
-    }
-    const data=await fetchFlightOffers(job.config,env,fetchImpl,Date.now(),
-      (provider,plan)=>store.automation({action:'source-budget',provider,...plan}));
-    if(data.deferred) {
-      await store.automation({action:'finish',module:'flights',...job,source,deferred:true,nextAt:data.nextAt});
-      return {mode:'deferred',reason:data.reason,nextAt:data.nextAt};
-    }
-    const result=await store.automation({action:'flight-ingest',...job,...data});
-    await store.automation({action:'finish',module:'flights',...job,source,capability:'periodic'});
-    return result;
-  } catch (error) {
-    await store.automation({action:'finish',module:'flights',...job,source,error:safeError(error)}).catch(()=>{});
-    return {mode:'blocked',reason:safeError(error)};
-  }
+async function flightTick() {
+  return null;
 }
 function callback(module,id,action) { return {text:action,callback_data:'avt:'+module+':'+id+':'+action}; }
 export function leadKeyboard(lead) {
@@ -151,10 +129,6 @@ export async function deliverAutomationNotifications(store,env,fetchImpl=fetch) 
         const watch=state.watches.find(row=>row.id===item.owner);
         const changes=state.changes.filter(change=>item.payload.changeIds.includes(change.id));
         message=formatFlight(watch,changes);keyboard=flightKeyboard(watch,changes[0]?.offer);
-      } else if (item.kind==='flight-email') {
-        const watch=state.watches.find(row=>row.id===item.owner);
-        message=formatFlightEmail(item.payload.alert);
-        keyboard=flightKeyboard(watch,item.payload.alert);
       } else message='Pak, Bima mencatat kendala automation.\n'+item.payload.source+'\n'+item.payload.message;
       await sendOfficeBotMessage(env,division,message,{fetchImpl,replyMarkup:keyboard});
       await store.automation({action:'outbox-finish',id:item.id,ok:true});sent++;
@@ -166,49 +140,11 @@ export async function deliverAutomationNotifications(store,env,fetchImpl=fetch) 
 }
 export async function runOfficeAutomation(store,env,fetchImpl=fetch) {
   const capabilities=automationCapabilities(env);
-  for (const item of [...capabilities.leads,...capabilities.flights])
+  for (const item of capabilities.leads)
     if (!item.configured) await store.automation({action:'source',source:item.id,state:'not_configured',reason:item.reason,capability:item.mode});
   // Work is independent of office phase, holidays and avatar presence.
-  const flights=await flightTick(store,env,fetchImpl);
+  const flights=await flightTick();
   const leads=await leadTick(store,env,fetchImpl);
-  if (new Date(Date.now()+7*3600000).getUTCHours()>=20)
-    await store.automation({action:'daily-summary'});
   const notified=await deliverAutomationNotifications(store,env,fetchImpl);
   return {flights,leads,notified};
-}
-export async function ingestPriceAlert(store,env,input) {
-  if (env.FLIGHT_ALERT_INTAKE_ENABLED!=='true') throw new AutomationFault('Penerusan Price Alert belum diaktifkan.',503);
-  const domain={traveloka:'traveloka.com',tiket:'tiket.com'}[input.provider];
-  if (!domain || input.dkimDomain!==domain || input.authenticationResults!=='dkim=pass' ||
-      !new RegExp('@(?:[a-z0-9-]+\\.)*'+domain.replace('.','\\.')+'$','i').test(input.sender ?? '') ||
-      typeof input.messageId!=='string' || input.messageId.length>150)
-    throw new AutomationFault('Pengirim atau autentikasi Price Alert tidak terverifikasi.',403);
-  const state=await store.automation();
-  const watch=state.watches.find(watch=>watch.id===input.id && watch.status==='active' && watch.revision===input.revision);
-  if (!watch || watch.mode!=='specific') throw new AutomationFault('Price Alert hanya dapat dipasangkan pada monitoring tanggal spesifik aktif.',409);
-  const claim=await store.automation({action:'claim',module:'flights',id:watch.id});
-  if (!claim || claim.id!==watch.id) throw new AutomationFault('Monitoring sedang menunggu interval atau diproses.',409);
-  try {
-    const result=await store.automation({action:'flight-ingest',...claim,provider:input.provider,offers:input.offers,
-      messageId:input.messageId,complete:false});
-    await store.automation({action:'finish',module:'flights',...claim,source:input.provider,capability:'email-alert'});
-    return result;
-  } catch (error) {
-    await store.automation({action:'finish',module:'flights',...claim,source:input.provider,error:'Format alert ditolak.'}).catch(()=>{});
-    throw error;
-  }
-}
-
-export async function ingestGmailFlightAlert(store,env,input,fetchImpl=fetch) {
-  if (input.test === true || input.message?.payload?.headers?.some?.(header =>
-    header?.name?.toLowerCase()==='subject' && /^\s*\[test\]/i.test(header.value))) {
-    throw new AutomationFault('Fixture TEST tidak diterima di intake Gmail.',400);
-  }
-  if (input.poll==='connected' || input.poll==='error') {
-    return store.automation({action:'flight-email',poll:input.poll});
-  }
-  const outcome=parseGmailFlightAlert(input.message,Date.now());
-  const result=await store.automation({action:'flight-email',...outcome,replay:input.replay===true});
-  if (result.status==='queued') await deliverAutomationNotifications(store,env,fetchImpl);
-  return result;
 }

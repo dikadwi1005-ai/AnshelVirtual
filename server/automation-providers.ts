@@ -130,7 +130,3 @@ export function geminiAnalysis(data) {
   try { return JSON.parse(data.candidates[0].content.parts.map(part=>part.text ?? '').join('')); }
   catch { throw new AutomationFault('JSON analisis Gemini tidak valid.',503); }
 }
-export async function fetchFlightOffers(watch,env,fetchImpl=fetch,now=Date.now(),reserve) {
-  const {fetchSkyscannerOffers}=await import('./automation-skyscanner.ts');
-  return fetchSkyscannerOffers(watch,env,reserve,fetchImpl,now);
-}
