@@ -470,6 +470,46 @@ function renderMonitoring() {
   $('panel-content').innerHTML='<p class="status-text">Data ini berasal dari tugas dan aktivitas avatar yang tercatat. Status worker bukan pemeriksaan menyeluruh terhadap server.</p>'+
     overview+roster+'<p class="section-label">Hasil draf terbaru</p>'+renderTasks(results,false);
 }
+let automationData=null;
+async function renderAutomation(force=false) {
+  title('Lead Hunter · Jihan','Leads & Automation');
+  if (!automationData || force) {
+    $('panel-content').innerHTML='<p class="status-text">Memuat data Lead Hunter…</p>';
+    try { automationData=await api('/api/automation'); }
+    catch (error) {
+      $('panel-content').innerHTML='<p class="status-text">'+escape(error.message||'Gagal memuat Lead Hunter.')+'</p>';
+      return;
+    }
+  }
+  if (panel!=='automation') return;
+  const d=automationData;
+  const st=d.stats||{};
+  const cfg=d.leadSettings||{};
+  const leads=(d.leads||[]).slice(0,12);
+  const leadCards=leads.length?'<ul class="task-list">'+leads.map(lead=>
+    '<li class="task-card"><strong>'+escape(lead.analysis?.summary||lead.title||'Lead baru')+'</strong>'+
+    stats([['Platform',lead.platform||'-'],['Skor',String(lead.analysis?.score??'-')],['Status',lead.status||'new']])+
+    (lead.url?'<p><a href="'+escape(lead.url)+'" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a></p>':'')+
+    '<div class="context-actions">'+
+    ['commented','negotiating','deal','skipped'].map(next=>
+      '<button type="button" data-lead-id="'+escape(lead.id)+'" data-lead-status="'+next+'">'+next+'</button>'
+    ).join('')+'</div></li>').join('')+'</ul>':
+    '<p class="status-text">Belum ada lead baru yang ditemukan Jihan.</p>';
+  $('panel-content').innerHTML=
+    stats([['Status',cfg.enabled?'Aktif':'Nonaktif'],['Total',String(st.total??0)],['Hari ini',String(st.today??0)],['Baru',String(st.new??0)],['Deal',String(st.deal??0)]])+
+    '<div class="context-actions"><button type="button" id="toggle-lead-hunter">'+(cfg.enabled?'Nonaktifkan Lead Hunter':'Aktifkan Lead Hunter')+'</button>'+
+    '<button type="button" id="refresh-lead-hunter">Segarkan</button></div>'+
+    '<p class="section-label">Daftar Lead Terbaru</p>'+leadCards;
+  $('toggle-lead-hunter')?.addEventListener('click',async()=>{
+    await api('/api/automation',{method:'POST',body:JSON.stringify({action:'lead-config',config:{...cfg,enabled:!cfg.enabled}})});
+    renderAutomation(true);
+  });
+  $('refresh-lead-hunter')?.addEventListener('click',()=>renderAutomation(true));
+  $('panel-content').querySelectorAll('[data-lead-id]').forEach(btn=>btn.addEventListener('click',async()=>{
+    await api('/api/automation',{method:'POST',body:JSON.stringify({action:'lead-status',id:btn.dataset.leadId,status:btn.dataset.leadStatus})});
+    renderAutomation(true);
+  }));
+}
 function render() {
   if (!office || !panel) return;
   if (panel==='district') {
@@ -494,6 +534,7 @@ function render() {
   if (panel==='studio') return;
   if (panel==='office') return renderOffice();
   if (panel==='monitor') return renderMonitoring();
+  if (panel==='automation') return renderAutomation();
   if (panel==='workstation') return renderWorkstation();
   if (panel==='settings') return renderSettings();
   if (panel==='projects') {
