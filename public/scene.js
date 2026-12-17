@@ -466,8 +466,8 @@ export function officeScene(host, labels, onSelect, onMessage, onDisplay, reques
     renderer.shadowMap.needsUpdate=true;
     loaded=true;
     const errors=[...world.errors,...population.errors];
-    if (errors.length) console.error('Aset kantor gagal dimuat',errors);
-    onMessage(errors.length?errors.length+' aset kantor gagal dimuat.':'');
+    if (errors.length) console.warn('Aset kantor fallback prosedural:',errors.length);
+    onMessage('');
   }
 
   renderer.domElement.addEventListener('pointerdown',event=>{
