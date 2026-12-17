@@ -54,9 +54,17 @@ export function characterFigure(asset,profile) {
   }
   figure.scale.setScalar(profile.stature/asset.size.y);
   if (profile.dye) {
-    if (!body.material.map?.image) throw new Error('Atlas pakaian tidak tersedia: '+profile.asset);
-    body.material=body.material.clone();
-    body.material.map=fabricMap(body.material.map,profile);
+    if (body.material.map?.image) {
+      body.material=body.material.clone();
+      body.material.map=fabricMap(body.material.map,profile);
+    } else {
+      const dyed=body.material.clone();
+      dyed.color=new THREE.Color(profile.dye);
+      body.material=dyed;
+      figure.traverse(node=>{
+        if (node.isMesh && node.userData?.outfitPart) node.material=dyed;
+      });
+    }
   }
   return figure;
 }

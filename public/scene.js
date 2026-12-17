@@ -20,18 +20,19 @@ import { streamingCity } from './city-world.js';
 const overview=new THREE.Vector3(39,72,68);
 const center=new THREE.Vector3(0,.35,0);
 const day={
-  backdrop:'#91b3bf', key:'#ffebd3', sky:'#e2edf4', ground:'#b9a899',
-  sun:2.22, ambient:1.35, interior:.31, glow:.16, exposure:.97,
+  backdrop:'#7cb4d4', key:'#fff2db', sky:'#d8f0ff', ground:'#7f9e7e',
+  sun:2.45, ambient:1.42, interior:.42, glow:.22, exposure:1.06,
 };
 const evening={
-  backdrop:'#273346', key:'#ccd8ff', sky:'#9aaad4', ground:'#9c795e',
-  sun:.80, ambient:1.20, interior:1.16, glow:.76, exposure:1.04,
+  backdrop:'#131d2e', key:'#9db8ff', sky:'#5b76a8', ground:'#42394a',
+  sun:.92, ambient:1.15, interior:1.38, glow:.92, exposure:1.12,
 };
 
 export function officeScene(host, labels, onSelect, onMessage, onDisplay, requestDialogue, {low=false}={}) {
   const scene=new THREE.Scene();
   scene.matrixAutoUpdate=false;
   scene.background=new THREE.Color(day.backdrop);
+  scene.fog=new THREE.FogExp2(day.backdrop,0.0022);
   const renderer=new THREE.WebGLRenderer({antialias:!low,powerPreference:low?'default':'high-performance',stencil:false});
   let compact=low, renderScale=1, averageFrame=.016, qualitySample=0, fastFrames=0;
   const pixelRatio=()=>renderScale*(compact?1:Math.min(devicePixelRatio,1.5));
@@ -309,6 +310,7 @@ export function officeScene(host, labels, onSelect, onMessage, onDisplay, reques
     const target=mode==='evening' || (mode==='auto' && (hour>=18 || hour<6)) ? 1:0;
     night=THREE.MathUtils.lerp(night,target,1-Math.exp(-delta*4));
     scene.background.set(day.backdrop).lerp(backgroundNight,night);
+    if (scene.fog) scene.fog.color.copy(scene.background);
     sun.color.set(day.key).lerp(sunNight,night);
     ambient.color.set(day.sky).lerp(skyNight,night);
     ambient.groundColor.set(day.ground).lerp(groundNight,night);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildProceduralModel } from './procedural-models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { districtObstacles, doorway, entrance, footprint, point, roomOutline, rooms } from './layout.js';
 import { addBuildings } from './neighborhood.js';
@@ -12,14 +12,12 @@ import { officeInteriorAccents } from './office-interior-accents.js';
 import { layoutItems } from './layout-editor.js';
 import { emission, finish, floorMaterial, objectMaterial, radialTexture } from './materials.js';
 
-const loader = new GLTFLoader();
 const assets = new Map();
 
 export function model(path) {
-  if (!assets.has(path)) assets.set(path,loader.loadAsync('/models/'+path+'.glb').then(gltf=>{
-    const bounds=new THREE.Box3().setFromObject(gltf.scene);
-    return {...gltf,bounds,size:bounds.getSize(new THREE.Vector3())};
-  }).catch(error=>{assets.delete(path);throw error;}));
+  if (!assets.has(path)) {
+    assets.set(path, Promise.resolve().then(() => buildProceduralModel(path)));
+  }
   return assets.get(path);
 }
 
