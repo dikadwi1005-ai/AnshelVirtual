@@ -141,7 +141,7 @@ export async function handleDirectTelegramWebhook(office, env, update, { fetchIm
           callbackId: callback.id,
           data: callback.data,
         },
-        { fetchImpl }
+        fetchImpl
       );
     }
     return { ok: true, ignored: true, reason: 'non-avt-callback' };
@@ -152,7 +152,7 @@ export async function handleDirectTelegramWebhook(office, env, update, { fetchIm
     return { ok: true, ignored: true, reason: 'filtered-update' };
   }
 
-  const prepared = await prepareOfficeNaturalChat(office, env, payload, { fetchImpl });
+  const prepared = await prepareOfficeNaturalChat(office, env, payload, fetchImpl);
   if (prepared?.mode !== 'generate') {
     return { ok: true, mode: prepared?.mode || 'handled', result: prepared };
   }
@@ -168,7 +168,7 @@ export async function handleDirectTelegramWebhook(office, env, update, { fetchIm
       ticket: prepared.ticket,
       output,
     },
-    { fetchImpl }
+    fetchImpl
   );
 
   return {
@@ -183,7 +183,7 @@ export async function handleDirectTelegramWebhook(office, env, update, { fetchIm
  * Direct replacement for n8n workflow: Anshel · Lead Hunter + Flight Tracker · 24 jam
  */
 export async function runNativeAutomationTick(office, env, { fetchImpl = fetch } = {}) {
-  const tick = await runOfficeAutomation(office, env, { fetchImpl });
+  const tick = await runOfficeAutomation(office, env, fetchImpl);
   if (tick?.leads?.mode !== 'analyze') {
     return { ...tick, nativeLeadAnalysis: null };
   }
@@ -300,7 +300,7 @@ export async function pollNativeGmailFlightAlerts(office, env, { fetchImpl = fet
       mode: 'status',
       state: 'auth_error',
       reason: `Gmail OAuth token HTTP ${tokenRes.status}`,
-    }, { fetchImpl });
+    }, fetchImpl);
     return { ok: false, reason: 'gmail-oauth-failed', status: tokenRes.status };
   }
 
@@ -316,7 +316,7 @@ export async function pollNativeGmailFlightAlerts(office, env, { fetchImpl = fet
       mode: 'status',
       state: 'label_missing',
       reason: `Label ${labelName} belum ditemukan.`,
-    }, { fetchImpl });
+    }, fetchImpl);
     return { ok: true, processed: 0, reason: 'label-missing' };
   }
 
@@ -331,7 +331,7 @@ export async function pollNativeGmailFlightAlerts(office, env, { fetchImpl = fet
       mode: 'status',
       state: 'ok',
       reason: 'Tidak ada email alert baru.',
-    }, { fetchImpl });
+    }, fetchImpl);
     return { ok: true, processed: 0 };
   }
 
@@ -358,7 +358,7 @@ export async function pollNativeGmailFlightAlerts(office, env, { fetchImpl = fet
         snippet: String(msg.snippet || ''),
         text: bodyText.slice(0, 6000),
       },
-      { fetchImpl }
+      fetchImpl
     );
     processed += 1;
   }
