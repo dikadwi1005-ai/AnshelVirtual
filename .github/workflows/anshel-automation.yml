@@ -2,7 +2,7 @@ name: Anshel Native Automation (Pengganti n8n)
 
 on:
   schedule:
-    # Tiap 15 menit (Lead Hunter + Flight Tracker + Gmail Flight Alerts + Studio)
+    # Tiap 15 menit (Lead Hunter + Studio)
     - cron: '*/15 * * * *'
     # Tiap jam (Auto Office dispatch + ringkasan sore WIB)
     - cron: '0 * * * *'
@@ -49,7 +49,7 @@ jobs:
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Lead Hunter, Flight Tracker, Gmail Alerts, dan Studio (tiap 15 menit)
+      - name: Lead Hunter dan Studio (tiap 15 menit)
         if: >-
           steps.check.outputs.configured == 'true' &&
           (github.event.schedule == '*/15 * * * *' ||
@@ -59,12 +59,6 @@ jobs:
           set -euo pipefail
           echo "-> POST /api/integrations/automation/run"
           curl -fsS -m 55 -X POST "$API_URL/api/integrations/automation/run" \
-            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}'
-          echo ""
-          echo "-> POST /api/integrations/automation/gmail-poll"
-          curl -fsS -m 45 -X POST "$API_URL/api/integrations/automation/gmail-poll" \
             -H "Authorization: Bearer $AUTOMATION_TOKEN" \
             -H "Content-Type: application/json" \
             -d '{}'
