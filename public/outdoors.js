@@ -14,29 +14,32 @@ export function addOutdoors(scene,loadModel) {
   }
   const terrain=new THREE.BoxGeometry();
   const ground=(color,x,z,w,d,y=-.015)=>piece(color,x,y-.035,z,w,.07,d,0,terrain);
-  ground('#596c5b',0,0,360,340,-.09);
-  ground('#657e51',0,0,68,58,-.025);
-  ground('#344454',0,avenueOffset,chunkSize,avenueHalfWidth*2,-.0325);
+  ground('#4e6e51',0,0,360,340,-.09);
+  ground('#587d52',0,0,68,58,-.025);
+  ground('#283340',0,avenueOffset,chunkSize,avenueHalfWidth*2,-.0325);
   for (const [start,end] of [[-64,-38.25],[-35.55,35.55],[38.25,64]])
-    ground('#a1a795',(start+end)/2,campusSidewalkZ,end-start,sidewalkWidth,-.0105);
-  ground('#87928b',gate.walkway,25.7,2.65,14.5);
-  ground('#474f59',gate.vehicle,27.3,7.0,11.7);
-  ground('#474f59',13.4,24.2,16.8,4.7);
-  ground('#8b9386',-15.4,23.0,11.4,2.6);
-  ground('#969b8d',-10.1,22.2,13,1.45);
-  ground('#7c8981',-25.4,1,1.5,44);
-  ground('#7c8981',25.4,-1,1.5,44);
-  ground('#829184',0,-22.7,50,1.5);
-  for(let x=-60;x<=60;x+=8) ground('#cad0be',x,avenueOffset,3,.12,.0);
+    ground('#a4aeb2',(start+end)/2,campusSidewalkZ,end-start,sidewalkWidth,-.0105);
+  ground('#9aa4a8',gate.walkway,25.7,2.8,14.5);
+  ground('#34404e',gate.vehicle,27.3,7.0,11.7);
+  ground('#34404e',13.4,24.2,16.8,4.7);
+  // Modern reflecting water pool & stone plaza flanking the front walkway
+  ground('#b6bfb6',-9.8,25.6,9.2,4.4,.012);
+  ground('#359ec4',-9.8,25.6,7.6,2.8,.034);
+  ground('#9ca5a2',-15.4,23.0,11.4,2.6);
+  ground('#a3aba4',-10.1,22.2,13,1.45);
+  ground('#83918e',-25.4,1,1.5,44);
+  ground('#83918e',25.4,-1,1.5,44);
+  ground('#83918e',0,-22.7,50,1.5);
+  for(let x=-60;x<=60;x+=8) ground('#dce3da',x,avenueOffset,3,.14,.0);
   for(const side of [-1,1]) for(const offset of [-.95,-.35,.35,.95])
-    ground('#dbddce',side*36.9+offset,campusSidewalkZ,.24,1.55,.028);
-  for(let x=14;x<21;x+=2.6) ground('#bbbbb0',x,24.6,.065,3.45,.034);
-  for(let x=5.45;x<12;x+=.65) ground('#dbddce',x,30.3,.25,1.45,.028);
+    ground('#e4e8df',side*36.9+offset,campusSidewalkZ,.24,1.55,.028);
+  for(let x=14;x<21;x+=2.6) ground('#cbd2d6',x,24.6,.07,3.45,.034);
+  for(let x=5.45;x<12;x+=.65) ground('#e4e8df',x,30.3,.25,1.45,.028);
   for(const [x1,z1,x2,z2] of planterBoxes) {
-    ground('#3b5140',(x1+x2)/2,(z1+z2)/2,x2-x1,z2-z1,.022);
+    ground('#36523d',(x1+x2)/2,(z1+z2)/2,x2-x1,z2-z1,.022);
     for(let i=0;i<6;i++) {
       const t=(i+.5)/6;
-      piece(i%2?'#798b52':'#54734a',x1+(x2-x1)*t,.26,z1+.65+Math.sin(i*2)*.29,.40,.30,.38,i,crown);
+      piece(i%3===0?'#4ea867':i%3===1?'#388751':'#78a85a',x1+(x2-x1)*t,.28,z1+.65+Math.sin(i*2)*.29,.44,.34,.42,i,crown);
     }
   }
   for(const [x,z,w,d,angle] of [[-64,-38,13,8,.15],[59,-49,12,9,-.14],[-63,18,13,14,.12],

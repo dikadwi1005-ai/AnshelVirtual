@@ -244,6 +244,7 @@ function setPanel(name) {
   if (panel==='workstation' && name!=='workstation') scene?.closeDisplay();
   panel = name;
   document.querySelector('.inspector').hidden=!name;
+  $('panel-content').scrollTop = 0;
   buttons('[data-panel]').forEach(button=>{
     button.classList.toggle('active',button.dataset.panel===name);
     button.setAttribute('aria-pressed',String(button.dataset.panel===name));
@@ -459,27 +460,40 @@ function renderSettings() {
   title('Kantor privat','Pengaturan');
   const {schedule,mode} = office;
   $('panel-content').innerHTML = '<form class="settings-form" id="settings-form">'+
-    '<label>Mode kantor<select name="mode">'+optionList(Object.entries(modeNames),mode)+'</select></label>'+
-    '<label>Pencahayaan<select id="lighting">'+optionList([['auto','Otomatis · WIB'],['day','Siang'],['evening','Malam']],lighting)+'</select></label>'+
-    '<label>Kualitas grafis<select id="quality">'+optionList([['auto','Otomatis (HP lebih ringan)'],['normal','Standar'],['low','Ringan']],localStorage.getItem('anshel-quality')??'auto')+'</select></label>'+
-    '<label>Pasangan Dika<select id="character-partner">'+optionList([['','Belum dipilih'],...partnerChoices.map(person=>[person.id,person.employee])],partner)+'</select></label>'+
-    '<label>Suara dialog<select id="office-voice">'+optionList([['off','Subtitle'],['on','Suara Indonesia jika tersedia']],voiceEnabled?'on':'off')+'</select></label>'+
-    '<label>Suara langkah<select id="office-spatial-audio">'+optionList([['off','Mati'],['on','Aktif saat kamera dekat']],spatialAudio?'on':'off')+'</select></label>'+
-    '<dl class="stats"><div><dt>Dialog</dt><dd id="dialogue-status">'+(dialogueNames[office.dialogueStatus] ?? dialogueNames.disabled)+'</dd></div></dl>'+
-    '<p class="section-label">Jadwal · WIB</p><div class="form-grid">'+Object.entries(scheduleFields).map(([key,label])=>
-      '<label>'+label+'<input type="time" name="'+key+'" required value="'+escape(schedule[key])+'"></label>').join('')+'</div>'+
-    '<div class="days" aria-label="Hari kerja">'+['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map((day,i)=>
-      '<label><input type="checkbox" name="day" value="'+i+'"'+(schedule.days.includes(i)?' checked':'')+'> '+day+'</label>').join('')+'</div>'+
-    '<label>Tanggal libur <span>YYYY-MM-DD, pisahkan dengan koma</span><textarea name="holidays" rows="2">'+escape(schedule.holidays.join(', '))+'</textarea></label>'+
-    '<button type="submit" class="primary">Simpan pengaturan</button>'+
-    '<button type="button" id="setup-telegram-bots">Aktifkan Semua Bot Telegram</button>'+
-    '<p class="status-text" id="setup-telegram-status" hidden></p>'+
-    '<button type="button" id="logout">Keluar</button></form>';
+    '<section class="settings-card"><h3>Simulasi Kantor</h3>'+
+      '<label>Mode kantor<select name="mode">'+optionList(Object.entries(modeNames),mode)+'</select></label>'+
+      '<label>Pasangan Dika<select id="character-partner">'+optionList([['','Belum dipilih'],...partnerChoices.map(person=>[person.id,person.employee])],partner)+'</select></label>'+
+      '<div class="chip-row"><span class="chip accent" id="dialogue-status">'+(dialogueNames[office.dialogueStatus] ?? dialogueNames.disabled)+'</span></div>'+
+    '</section>'+
+    '<section class="settings-card"><h3>Grafis & Audio</h3>'+
+      '<div class="form-grid">'+
+        '<label>Pencahayaan<select id="lighting">'+optionList([['auto','Otomatis · WIB'],['day','Siang'],['evening','Malam']],lighting)+'</select></label>'+
+        '<label>Grafis<select id="quality">'+optionList([['auto','Otomatis'],['normal','Standar'],['low','Ringan']],localStorage.getItem('anshel-quality')??'auto')+'</select></label>'+
+      '</div>'+
+      '<div class="form-grid">'+
+        '<label>Suara dialog<select id="office-voice">'+optionList([['off','Subtitle'],['on','Suara ID']],voiceEnabled?'on':'off')+'</select></label>'+
+        '<label>Suara langkah<select id="office-spatial-audio">'+optionList([['off','Mati'],['on','Aktif']],spatialAudio?'on':'off')+'</select></label>'+
+      '</div>'+
+    '</section>'+
+    '<section class="settings-card"><h3>Jadwal Kerja · WIB</h3>'+
+      '<div class="form-grid">'+Object.entries(scheduleFields).map(([key,label])=>
+        '<label>'+label+'<input type="time" name="'+key+'" required value="'+escape(schedule[key])+'"></label>').join('')+'</div>'+
+      '<div class="days" aria-label="Hari kerja">'+['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map((day,i)=>
+        '<label><input type="checkbox" name="day" value="'+i+'"'+(schedule.days.includes(i)?' checked':'')+'> '+day+'</label>').join('')+'</div>'+
+      '<label>Tanggal libur <span>YYYY-MM-DD, pisahkan koma</span><textarea name="holidays" rows="2">'+escape(schedule.holidays.join(', '))+'</textarea></label>'+
+      '<button type="submit" class="primary">Simpan pengaturan</button>'+
+    '</section>'+
+    '<section class="settings-card"><h3>Integrasi Telegram Native</h3>'+
+      '<p class="status-text">Aktifkan webhook semua bot divisi yang sudah memiliki token di server.</p>'+
+      '<button type="button" id="setup-telegram-bots">Aktifkan Semua Bot Telegram</button>'+
+      '<p class="status-text" id="setup-telegram-status" hidden></p>'+
+    '</section>'+
+    '<button type="button" id="logout">Keluar dari kantor</button></form>';
   $('setup-telegram-bots')?.addEventListener('click',async()=>{
     const btn=$('setup-telegram-bots'), out=$('setup-telegram-status');
     btn.disabled=true; out.hidden=false; out.textContent='Mendaftarkan webhook semua bot…';
     try {
-      const res=await api('/api/automation/native-setup',{method:'POST',body:'{}'});
+      const res=await api('automation/native-setup',{});
       out.textContent='Berhasil! '+(res.totalConfigured ?? 1)+' bot Telegram aktif.';
     } catch (error) {
       out.textContent='Gagal: '+(error.message||'Coba lagi.');
@@ -492,37 +506,36 @@ function renderMonitoring() {
   const watched=divisions.map(d=>d.id);
   const names=watched.map(id=>team(id)).filter(Boolean);
   const snapshot=office;
-  const overview=stats([
-    ['Worker',snapshot.worker?'Terlihat aktif belakangan ini':'Tidak ada heartbeat dalam 40 detik'],
-    ['Antre',snapshot.counts?.queued??0],
-    ['Sedang diproses',snapshot.counts?.running??0],
-    ['Menunggu persetujuan',snapshot.counts?.awaiting_approval??0],
-    ['Terhambat',snapshot.counts?.blocked??0],
-    ['Gagal',snapshot.counts?.failed??0],
-  ]);
-  const roster='<p class="section-label">Pegawai Telegram aktif</p><ul class="task-list">'+
+  const workerChip='<div class="chip-row"><span class="chip '+(snapshot.worker?'live':'')+'">'+
+    (snapshot.worker?'Worker aktif':'Worker idle')+'</span><span class="chip accent">12 Divisi Telegram</span></div>';
+  const kpis='<div class="kpi-grid">'+
+    '<div class="kpi"><b>'+(snapshot.counts?.queued??0)+'</b><span>Antre</span></div>'+
+    '<div class="kpi"><b>'+(snapshot.counts?.running??0)+'</b><span>Jalan</span></div>'+
+    '<div class="kpi"><b>'+(snapshot.counts?.awaiting_approval??0)+'</b><span>Review</span></div>'+
+    '<div class="kpi"><b>'+((snapshot.counts?.blocked??0)+(snapshot.counts?.failed??0))+'</b><span>Kendala</span></div>'+
+  '</div>';
+  const matrix='<p class="section-label">Matriks Pegawai</p><div class="matrix-grid">'+
     names.map(p=>{
       const avatar=snapshot.people?.[p.id]||{};
       const jobs=snapshot.tasks.filter(t=>t.division===p.id);
       const current=jobs.find(t=>t.status==='running')||jobs.find(t=>t.status==='queued')||jobs[0];
       const inProgress=avatar.executing===true||jobs.some(t=>t.status==='running');
-      const activity=activities[avatar.activity]||'Belum tercatat';
-      return '<li class="task-card"><button type="button" data-employee="'+escape(p.id)+'">'+escape(p.employee)+'</button>'+
-        stats([['Aktivitas avatar',activity],['Status kerja',inProgress?'Eksekusi tugas sedang berjalan':
-          current?.status==='queued'?'Tugas menunggu worker':'Tidak sedang mengeksekusi tugas']])+
-        (current?'<p>'+escape(current.project||'Tanpa proyek')+' · '+escape(statusNames[current.status]||current.status)+'</p>':
-          '<p class="status-text">Belum ada tugas tercatat</p>')+'</li>';
-    }).join('')+'</ul>';
+      const activity=activities[avatar.activity]||'Siap';
+      return '<button type="button" class="matrix-card" data-employee="'+escape(p.id)+'">'+
+        '<div class="matrix-head"><strong>'+escape(p.employee)+'</strong><i class="'+(inProgress?'busy':'')+'"></i></div>'+
+        '<small>'+escape(activity)+'</small>'+
+        '<small>'+escape(current?(current.project||statusNames[current.status]||current.status):'Belum ada tugas')+'</small>'+
+      '</button>';
+    }).join('')+'</div>';
   const results=snapshot.tasks.filter(t=>watched.includes(t.division)&&t.status==='completed').slice(0,4);
-  $('panel-content').innerHTML='<p class="status-text">Data ini berasal dari tugas dan aktivitas avatar yang tercatat. Status worker bukan pemeriksaan menyeluruh terhadap server.</p>'+
-    overview+roster+'<p class="section-label">Hasil draf terbaru</p>'+renderTasks(results,false);
+  $('panel-content').innerHTML=workerChip+kpis+matrix+'<p class="section-label">Hasil draf terbaru</p>'+renderTasks(results,false);
 }
 let automationData=null;
 async function renderAutomation(force=false) {
-  title('Lead Hunter · Jihan','Leads & Automation');
+  title('Lead Hunter · Jihan','Leads & Prospek');
   if (!automationData || force) {
     $('panel-content').innerHTML='<p class="status-text">Memuat data Lead Hunter…</p>';
-    try { automationData=await api('/api/automation'); }
+    try { automationData=await api('automation'); }
     catch (error) {
       $('panel-content').innerHTML='<p class="status-text">'+escape(error.message||'Gagal memuat Lead Hunter.')+'</p>';
       return;
@@ -534,8 +547,9 @@ async function renderAutomation(force=false) {
   const cfg=d.leadSettings||{};
   const leads=(d.leads||[]).slice(0,12);
   const leadCards=leads.length?'<ul class="task-list">'+leads.map(lead=>
-    '<li class="task-card"><strong>'+escape(lead.analysis?.summary||lead.title||'Lead baru')+'</strong>'+
-    stats([['Platform',lead.platform||'-'],['Skor',String(lead.analysis?.score??'-')],['Status',lead.status||'new']])+
+    '<li class="task-card"><span class="task-state">'+escape(lead.platform||'web')+' · '+escape(lead.status||'new')+'</span>'+
+    '<strong>'+escape(lead.analysis?.summary||lead.title||'Lead baru')+'</strong>'+
+    stats([['Skor AI',String(lead.analysis?.score??'-')]])+
     (lead.url?'<p><a href="'+escape(lead.url)+'" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a></p>':'')+
     '<div class="context-actions">'+
     ['commented','negotiating','deal','skipped'].map(next=>
@@ -543,38 +557,50 @@ async function renderAutomation(force=false) {
     ).join('')+'</div></li>').join('')+'</ul>':
     '<p class="status-text">Belum ada lead baru yang ditemukan Jihan.</p>';
   $('panel-content').innerHTML=
-    stats([['Status',cfg.enabled?'Aktif':'Nonaktif'],['Total',String(st.total??0)],['Hari ini',String(st.today??0)],['Baru',String(st.new??0)],['Deal',String(st.deal??0)]])+
-    '<div class="context-actions"><button type="button" id="toggle-lead-hunter">'+(cfg.enabled?'Nonaktifkan Lead Hunter':'Aktifkan Lead Hunter')+'</button>'+
+    '<div class="chip-row"><span class="chip '+(cfg.enabled?'live':'')+'">Lead Hunter '+(cfg.enabled?'Aktif':'Nonaktif')+'</span></div>'+
+    '<div class="kpi-grid">'+
+      '<div class="kpi"><b>'+(st.total??0)+'</b><span>Total</span></div>'+
+      '<div class="kpi"><b>'+(st.today??0)+'</b><span>Hari ini</span></div>'+
+      '<div class="kpi"><b>'+(st.new??0)+'</b><span>Baru</span></div>'+
+      '<div class="kpi"><b>'+(st.deal??0)+'</b><span>Deal</span></div>'+
+    '</div>'+
+    '<div class="context-actions"><button type="button" class="primary" id="toggle-lead-hunter">'+(cfg.enabled?'Nonaktifkan':'Aktifkan Lead Hunter')+'</button>'+
     '<button type="button" id="refresh-lead-hunter">Segarkan</button></div>'+
     '<p class="section-label">Daftar Lead Terbaru</p>'+leadCards;
   $('toggle-lead-hunter')?.addEventListener('click',async()=>{
-    await api('/api/automation',{method:'POST',body:JSON.stringify({action:'lead-config',config:{...cfg,enabled:!cfg.enabled}})});
+    await api('automation',{action:'lead-config',config:{...cfg,enabled:!cfg.enabled}});
     renderAutomation(true);
   });
   $('refresh-lead-hunter')?.addEventListener('click',()=>renderAutomation(true));
   $('panel-content').querySelectorAll('[data-lead-id]').forEach(btn=>btn.addEventListener('click',async()=>{
-    await api('/api/automation',{method:'POST',body:JSON.stringify({action:'lead-status',id:btn.dataset.leadId,status:btn.dataset.leadStatus})});
+    await api('automation',{action:'lead-status',id:btn.dataset.leadId,status:btn.dataset.leadStatus});
     renderAutomation(true);
   }));
 }
 function render() {
   if (!office || !panel) return;
   if (panel==='district') {
-    title('Anshel Virtual Tech','Kawasan');
-    $('panel-content').innerHTML='<div class="context-actions">'+
-      [['city','Jelajah kota'],['office','Kantor'],['area','Kompleks'],['homes','Rumah pegawai'],['garden','Teras'],['gate','Gerbang'],
-        ...Object.entries(cityDistricts).map(([id,district])=>[id,district.label])]
-        .map(([id,label])=>'<button type="button" data-district="'+id+'">'+label+'</button>').join('')+
-      '</div><label>Tampilan bangunan<select id="building-mode">'+optionList([['interior','Lihat Interior'],
-        ['exterior','Gedung Utuh'],['auto','Otomatis mengikuti kamera']],buildingMode)+'</select></label>'+
-      '<p class="section-label">Rumah pegawai</p><div class="quick-rooms">'+divisions.map(person=>
+    title('Anshel City','Peta & Kawasan');
+    const zoneColors={city:'#38bdf8',office:'#10b981',area:'#06b6d4',homes:'#f59e0b',garden:'#34d399',gate:'#94a3b8',downtown:'#6366f1',park:'#22c55e',market:'#fb923c',harbor:'#0ea5e9',civic:'#a78bfa'};
+    const zones=[['city','Jelajah Kota'],['office','Anshel HQ'],['area','Kompleks'],['homes','Perumahan'],['garden','Teras'],['gate','Gerbang'],
+      ...Object.entries(cityDistricts).map(([id,district])=>[id,district.label])];
+    const modeTabs='<div class="panel-tabs" role="tablist" aria-label="Tampilan bangunan">'+
+      [['interior','Interior'],['exterior','Gedung Utuh'],['auto','Otomatis']].map(([id,label])=>
+        '<button type="button" role="tab" class="panel-tab'+(buildingMode===id?' active':'')+'" data-bmode="'+id+'" aria-selected="'+String(buildingMode===id)+'">'+label+'</button>'
+      ).join('')+'</div>';
+    $('panel-content').innerHTML=
+      '<p class="section-label">Mode Tampilan Bangunan</p>'+modeTabs+
+      '<p class="section-label">Distrik & Lokasi Kota</p><div class="zone-grid">'+
+      zones.map(([id,label])=>'<button type="button" class="zone-card" data-district="'+id+'" style="--dot:'+(zoneColors[id]||'#38bdf8')+'"><i></i><span>'+escape(label)+'</span></button>').join('')+
+      '</div>'+
+      '<p class="section-label">Rumah Pegawai</p><div class="quick-rooms">'+divisions.map(person=>
         '<button type="button" data-district="'+person.id+'">'+escape(person.employee)+'</button>').join('')+'</div>'+
       '<p id="district-delivery" class="status-text" role="status"></p>'+
-      (office.phase==='lunch'?'<form id="district-food"><p class="section-label">Pesan makan · Simulasi</p>'+
+      (office.phase==='lunch'?'<form id="district-food" class="settings-card"><h3>Pesan Makan · Simulasi</h3>'+
         '<div class="form-grid"><label>Pegawai<select name="employee">'+
         optionList(divisions.map(person=>[person.id,person.employee]),'')+'</select></label>'+
         '<label>Menu<select name="food">'+optionList(foodMenu.map(food=>[food,food]),'')+
-        '</select></label></div><div class="context-actions"><button type="submit">Panggil kurir</button></div></form>':'');
+        '</select></label></div><button type="submit" class="primary">Panggil kurir</button></form>':'');
     updateDelivery();
     return;
   }
@@ -645,6 +671,7 @@ $('panel-content').addEventListener('click',async event=>{
   if (!button) return;
   if (button.dataset.taskTab) { taskTab=button.dataset.taskTab; return render(); }
   if (button.dataset.officeTab) { officeTab=button.dataset.officeTab; return render(); }
+  if (button.dataset.bmode) { setBuildingMode(button.dataset.bmode); return render(); }
   if (button.dataset.district) return scene?.focusDistrict(button.dataset.district);
   if (button.id==='minimize-display') return scene?.closeDisplay();
   if (button.dataset.workstation) return openWorkstation({room:button.dataset.workstation});

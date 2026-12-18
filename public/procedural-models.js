@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const matCache = new Map();
-function pMat(color, roughness = 0.58, metalness = 0.08, extra = null, tintRole = null, name = '') {
+function pMat(color, roughness = 0.56, metalness = 0.08, extra = null, tintRole = null, name = '') {
   const key = `${color}|${roughness}|${metalness}|${tintRole || ''}|${name}|${extra ? JSON.stringify(extra) : ''}`;
   if (!matCache.has(key)) {
     const m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...(extra || {}) });
@@ -48,17 +48,17 @@ function addScreenPlane(parent, w, h, pos, rot = [0, 0, 0]) {
 }
 
 // ============================================================================
-// 1. CUSTOM STYLIZED RIGGED CHARACTERS (100% Original, Aligned with actors.js)
+// 1. ORGANIC SCULPTED STYLIZED 3D CHARACTERS (Lathe Torso, Soft Head, Fluid Anim)
 // ============================================================================
 const CHARACTER_STYLES = {
-  'female-f': { skin: '#f3c7a4', blush: '#e69d94', hair: '#3b2419', top: '#a83c59', inner: '#f4ebe4', bottom: '#28384d', shoes: '#1e242d', hairStyle: 'wavy-bob', female: true, skirt: false, blazer: true },
-  'female-b': { skin: '#f5ccb0', blush: '#e8a298', hair: '#231b18', top: '#e27474', inner: '#fff7f2', bottom: '#43345e', shoes: '#232833', hairStyle: 'twintails', female: true, skirt: true },
-  'female-c': { skin: '#efc19c', blush: '#e2988f', hair: '#2b1f18', top: '#3c78b5', inner: '#f3f6fa', bottom: '#7e3044', shoes: '#222630', hairStyle: 'bun', female: true, skirt: true, accessory: 'necklace' },
-  'female-e': { skin: '#f2c6a2', blush: '#e49a90', hair: '#1d1b22', top: '#eef2f6', inner: '#dce6f2', bottom: '#273445', shoes: '#1d222b', hairStyle: 'ponytail', female: true, skirt: false, blazer: true },
-  'male-a':   { skin: '#ecba94', hair: '#1e1c22', top: '#3a8c67', inner: '#edf3f0', bottom: '#293e59', shoes: '#1f242c', hairStyle: 'textured-short', glasses: true, collar: true },
-  'male-b':   { skin: '#e8b38b', hair: '#4a3121', top: '#d97236', inner: '#f5ece4', bottom: '#284569', shoes: '#232730', hairStyle: 'short-crop', beard: true },
-  'male-e':   { skin: '#eab890', hair: '#211f26', top: '#3c73a8', inner: '#edf2f7', bottom: '#263447', shoes: '#1e232c', hairStyle: 'textured-short', blazer: true, collar: true },
-  'male-f':   { skin: '#e5b288', hair: '#1e1d23', top: '#3f845b', inner: '#eef3ef', bottom: '#544030', shoes: '#21252d', hairStyle: 'undercut', collar: true },
+  'female-f': { skin: '#f5ccb0', blush: '#eb9d94', hair: '#3b2419', top: '#b03b5a', inner: '#fff5f0', bottom: '#25364a', shoes: '#1e242d', hairStyle: 'long-wavy', female: true, skirt: false, blazer: true, clip: '#f2c97d' },
+  'female-b': { skin: '#f7d1b7', blush: '#eca298', hair: '#241b18', top: '#e47272', inner: '#fff7f2', bottom: '#43345e', shoes: '#232833', hairStyle: 'twintails', female: true, skirt: true },
+  'female-c': { skin: '#f0c4a0', blush: '#e6988f', hair: '#2b1f18', top: '#3a78b8', inner: '#f4f8fc', bottom: '#823045', shoes: '#222630', hairStyle: 'bun', female: true, skirt: true, accessory: 'necklace' },
+  'female-e': { skin: '#f4c9a8', blush: '#e89a90', hair: '#1d1b22', top: '#eef3f8', inner: '#d9e5f2', bottom: '#273445', shoes: '#1d222b', hairStyle: 'ponytail', female: true, skirt: false, blazer: true },
+  'male-a':   { skin: '#eebc96', hair: '#1e1c22', top: '#358a66', inner: '#edf4f1', bottom: '#293e59', shoes: '#1f242c', hairStyle: 'quiff', glasses: true, collar: true },
+  'male-b':   { skin: '#eab58d', hair: '#4a3121', top: '#dc7438', inner: '#f6ede5', bottom: '#284569', shoes: '#232730', hairStyle: 'fade', beard: true },
+  'male-e':   { skin: '#ecba92', hair: '#211f26', top: '#346ea6', inner: '#eff4f9', bottom: '#253447', shoes: '#1e232c', hairStyle: 'quiff', blazer: true, collar: true },
+  'male-f':   { skin: '#e8b48a', hair: '#1e1d23', top: '#3c855a', inner: '#eff5f0', bottom: '#564130', shoes: '#21252d', hairStyle: 'undercut', collar: true },
 };
 
 function makeQuatTrack(boneName, times, eulers) {
@@ -79,57 +79,65 @@ function makePosTrack(boneName, times, positions) {
 
 function buildCharacterAnimations() {
   const standY = 0.80;
-  // actors.js lifts seated root by anchor.height (~0.42), so dropping pelvis to 0.41 puts hips flush on chair!
   const sitY = 0.41;
 
-  const idle = new THREE.AnimationClip('idle', 2.6, [
-    makePosTrack('root', [0, 1.3, 2.6], [[0, standY, 0], [0, standY + 0.012, 0], [0, standY, 0]]),
-    makeQuatTrack('torso', [0, 1.3, 2.6], [[0, 0, 0], [0.02, 0, 0], [0, 0, 0]]),
-    makeQuatTrack('head', [0, 1.3, 2.6], [[0, -0.04, 0], [0.02, 0.04, 0], [0, -0.04, 0]]),
-    makeQuatTrack('arm-left', [0, 1.3, 2.6], [[0.04, 0, 0.07], [-0.03, 0, 0.09], [0.04, 0, 0.07]]),
-    makeQuatTrack('arm-right', [0, 1.3, 2.6], [[-0.03, 0, -0.07], [0.04, 0, -0.09], [-0.03, 0, -0.07]]),
-    makeQuatTrack('leg-left', [0, 2.6], [[0, 0, 0], [0, 0, 0]]),
-    makeQuatTrack('leg-right', [0, 2.6], [[0, 0, 0], [0, 0, 0]]),
+  // Fluid, organic breathing & subtle weight-shift idle
+  const idle = new THREE.AnimationClip('idle', 3.2, [
+    makePosTrack('root', [0, 0.8, 1.6, 2.4, 3.2], [
+      [0, standY, 0], [0.008, standY + 0.015, 0], [0, standY + 0.004, 0], [-0.008, standY + 0.015, 0], [0, standY, 0],
+    ]),
+    makeQuatTrack('torso', [0, 1.6, 3.2], [[0.01, -0.025, 0.012], [0.035, 0.025, -0.012], [0.01, -0.025, 0.012]]),
+    makeQuatTrack('head', [0, 1.1, 2.2, 3.2], [
+      [0.01, -0.06, 0.01], [0.03, 0.07, -0.015], [-0.01, 0.02, 0.015], [0.01, -0.06, 0.01],
+    ]),
+    makeQuatTrack('arm-left', [0, 1.6, 3.2], [[0.06, 0, 0.09], [-0.04, 0.03, 0.12], [0.06, 0, 0.09]]),
+    makeQuatTrack('arm-right', [0, 1.6, 3.2], [[-0.04, -0.03, -0.09], [0.06, 0, -0.12], [-0.04, -0.03, -0.09]]),
+    makeQuatTrack('leg-left', [0, 3.2], [[0, 0.04, 0.02], [0, 0.04, 0.02]]),
+    makeQuatTrack('leg-right', [0, 3.2], [[0, -0.04, -0.02], [0, -0.04, -0.02]]),
   ]);
 
-  const walk = new THREE.AnimationClip('walk', 0.78, [
-    makePosTrack('root', [0, 0.195, 0.39, 0.585, 0.78], [
-      [0, standY, 0], [0, standY + 0.028, 0], [0, standY, 0], [0, standY + 0.028, 0], [0, standY, 0],
+  // Natural lively walk cycle with hip sway, torso counter-rotation, and smooth swing
+  const walk = new THREE.AnimationClip('walk', 0.76, [
+    makePosTrack('root', [0, 0.19, 0.38, 0.57, 0.76], [
+      [0, standY - 0.01, 0], [0.014, standY + 0.032, 0], [0, standY - 0.01, 0], [-0.014, standY + 0.032, 0], [0, standY - 0.01, 0],
     ]),
-    makeQuatTrack('torso', [0, 0.195, 0.39, 0.585, 0.78], [
-      [0.05, 0.06, 0], [0.03, 0, 0], [0.05, -0.06, 0], [0.03, 0, 0], [0.05, 0.06, 0],
+    makeQuatTrack('torso', [0, 0.19, 0.38, 0.57, 0.76], [
+      [0.07, 0.09, -0.03], [0.04, 0, 0], [0.07, -0.09, 0.03], [0.04, 0, 0], [0.07, 0.09, -0.03],
     ]),
-    makeQuatTrack('leg-left', [0, 0.195, 0.39, 0.585, 0.78], [
-      [0.48, 0, 0], [0, 0, 0], [-0.48, 0, 0], [0, 0, 0], [0.48, 0, 0],
+    makeQuatTrack('head', [0, 0.19, 0.38, 0.57, 0.76], [
+      [-0.03, -0.05, 0.02], [-0.02, 0, 0], [-0.03, 0.05, -0.02], [-0.02, 0, 0], [-0.03, -0.05, 0.02],
     ]),
-    makeQuatTrack('leg-right', [0, 0.195, 0.39, 0.585, 0.78], [
-      [-0.48, 0, 0], [0, 0, 0], [0.48, 0, 0], [0, 0, 0], [-0.48, 0, 0],
+    makeQuatTrack('leg-left', [0, 0.19, 0.38, 0.57, 0.76], [
+      [0.54, 0, 0], [0.05, 0, 0], [-0.54, 0, 0], [-0.12, 0, 0], [0.54, 0, 0],
     ]),
-    makeQuatTrack('arm-left', [0, 0.195, 0.39, 0.585, 0.78], [
-      [-0.42, 0, 0.07], [0, 0, 0.07], [0.42, 0, 0.07], [0, 0, 0.07], [-0.42, 0, 0.07],
+    makeQuatTrack('leg-right', [0, 0.19, 0.38, 0.57, 0.76], [
+      [-0.54, 0, 0], [-0.12, 0, 0], [0.54, 0, 0], [0.05, 0, 0], [-0.54, 0, 0],
     ]),
-    makeQuatTrack('arm-right', [0, 0.195, 0.39, 0.585, 0.78], [
-      [0.42, 0, -0.07], [0, 0, -0.07], [-0.42, 0, -0.07], [0, 0, -0.07], [0.42, 0, -0.07],
+    makeQuatTrack('arm-left', [0, 0.19, 0.38, 0.57, 0.76], [
+      [-0.48, 0.05, 0.10], [-0.05, 0, 0.09], [0.42, -0.05, 0.10], [-0.05, 0, 0.09], [-0.48, 0.05, 0.10],
+    ]),
+    makeQuatTrack('arm-right', [0, 0.19, 0.38, 0.57, 0.76], [
+      [0.42, 0.05, -0.10], [-0.05, 0, -0.09], [-0.48, -0.05, -0.10], [-0.05, 0, -0.09], [0.42, 0.05, -0.10],
     ]),
   ]);
 
-  const sit = new THREE.AnimationClip('sit', 1.8, [
-    makePosTrack('root', [0, 1.8], [[0, sitY, 0.04], [0, sitY, 0.04]]),
-    makeQuatTrack('torso', [0, 0.9, 1.8], [[0.04, 0, 0], [0.06, 0, 0], [0.04, 0, 0]]),
-    makeQuatTrack('head', [0, 0.9, 1.8], [[0.05, 0, 0], [0.08, 0.02, 0], [0.05, 0, 0]]),
-    makeQuatTrack('leg-left', [0, 1.8], [[-1.32, 0.05, 0], [-1.32, 0.05, 0]]),
-    makeQuatTrack('leg-right', [0, 1.8], [[-1.32, -0.05, 0], [-1.32, -0.05, 0]]),
-    makeQuatTrack('arm-left', [0, 0.9, 1.8], [[-0.68, 0.16, 0.08], [-0.64, 0.18, 0.08], [-0.68, 0.16, 0.08]]),
-    makeQuatTrack('arm-right', [0, 0.9, 1.8], [[-0.68, -0.16, -0.08], [-0.64, -0.18, -0.08], [-0.68, -0.16, -0.08]]),
+  const sit = new THREE.AnimationClip('sit', 2.0, [
+    makePosTrack('root', [0, 1.0, 2.0], [[0, sitY, 0.05], [0, sitY + 0.006, 0.05], [0, sitY, 0.05]]),
+    makeQuatTrack('torso', [0, 1.0, 2.0], [[0.06, -0.015, 0], [0.09, 0.015, 0], [0.06, -0.015, 0]]),
+    makeQuatTrack('head', [0, 1.0, 2.0], [[0.06, -0.03, 0], [0.10, 0.035, 0], [0.06, -0.03, 0]]),
+    makeQuatTrack('leg-left', [0, 2.0], [[-1.34, 0.07, 0], [-1.34, 0.07, 0]]),
+    makeQuatTrack('leg-right', [0, 2.0], [[-1.34, -0.07, 0], [-1.34, -0.07, 0]]),
+    makeQuatTrack('arm-left', [0, 1.0, 2.0], [[-0.72, 0.18, 0.08], [-0.66, 0.21, 0.08], [-0.72, 0.18, 0.08]]),
+    makeQuatTrack('arm-right', [0, 1.0, 2.0], [[-0.72, -0.18, -0.08], [-0.66, -0.21, -0.08], [-0.72, -0.18, -0.08]]),
   ]);
 
   const drive = new THREE.AnimationClip('drive', 1.2, [
-    makePosTrack('root', [0, 1.2], [[0, sitY, 0.04], [0, sitY, 0.04]]),
-    makeQuatTrack('torso', [0, 1.2], [[0.07, 0, 0], [0.07, 0, 0]]),
-    makeQuatTrack('leg-left', [0, 1.2], [[-1.32, 0.05, 0], [-1.32, 0.05, 0]]),
-    makeQuatTrack('leg-right', [0, 1.2], [[-1.32, -0.05, 0], [-1.32, -0.05, 0]]),
-    makeQuatTrack('arm-left', [0, 0.6, 1.2], [[-0.92, 0.18, 0.06], [-0.84, 0.14, 0.06], [-0.92, 0.18, 0.06]]),
-    makeQuatTrack('arm-right', [0, 0.6, 1.2], [[-0.84, -0.14, -0.06], [-0.92, -0.18, -0.06], [-0.84, -0.14, -0.06]]),
+    makePosTrack('root', [0, 1.2], [[0, sitY, 0.05], [0, sitY, 0.05]]),
+    makeQuatTrack('torso', [0, 0.6, 1.2], [[0.08, 0, 0], [0.11, 0, 0], [0.08, 0, 0]]),
+    makeQuatTrack('leg-left', [0, 1.2], [[-1.34, 0.06, 0], [-1.34, 0.06, 0]]),
+    makeQuatTrack('leg-right', [0, 1.2], [[-1.34, -0.06, 0], [-1.34, -0.06, 0]]),
+    makeQuatTrack('arm-left', [0, 0.6, 1.2], [[-0.96, 0.20, 0.06], [-0.86, 0.14, 0.06], [-0.96, 0.20, 0.06]]),
+    makeQuatTrack('arm-right', [0, 0.6, 1.2], [[-0.86, -0.14, -0.06], [-0.96, -0.20, -0.06], [-0.86, -0.14, -0.06]]),
   ]);
 
   return [idle, walk, sit, drive];
@@ -146,6 +154,34 @@ function skinGeometryToBone(geometry, boneIndex) {
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
   return geometry;
+}
+
+// Organic LatheGeometry contoured torso profile (natural waist, chest, shoulders — never a rigid tube!)
+function buildContouredTorsoGeo(female) {
+  const profile = female
+    ? [
+        [0.01, 0.00], [0.155, 0.02], [0.145, 0.10], [0.118, 0.20],
+        [0.142, 0.34], [0.162, 0.45], [0.145, 0.51], [0.065, 0.54], [0.01, 0.54],
+      ]
+    : [
+        [0.01, 0.00], [0.152, 0.02], [0.146, 0.14], [0.156, 0.28],
+        [0.184, 0.43], [0.188, 0.49], [0.155, 0.53], [0.072, 0.55], [0.01, 0.55],
+      ];
+  const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(pts, 18);
+  geo.scale(1.08, 1, 0.72);
+  return geo;
+}
+
+// Organic sculpted stylized head profile (gentle chin, soft cheeks, rounded cranium)
+function buildSculptedHeadGeo() {
+  const pts = [
+    [0.005, 0.02], [0.068, 0.04], [0.118, 0.09], [0.148, 0.16],
+    [0.158, 0.23], [0.155, 0.29], [0.132, 0.34], [0.082, 0.375], [0.005, 0.388],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(pts, 20);
+  geo.scale(1.0, 1.0, 0.96);
+  return geo;
 }
 
 function buildProceduralCharacter(key) {
@@ -167,42 +203,37 @@ function buildProceduralCharacter(key) {
   head.position.set(0, 0.56, 0);
   torso.add(head);
 
-  const shoulderX = style.female ? 0.20 : 0.235;
+  const shoulderX = style.female ? 0.19 : 0.225;
   const armLeft = new THREE.Bone();
   armLeft.name = 'arm-left';
-  armLeft.position.set(shoulderX, 0.46, 0);
+  armLeft.position.set(shoulderX, 0.455, 0);
   torso.add(armLeft);
 
   const armRight = new THREE.Bone();
   armRight.name = 'arm-right';
-  armRight.position.set(-shoulderX, 0.46, 0);
+  armRight.position.set(-shoulderX, 0.455, 0);
   torso.add(armRight);
 
   const legLeft = new THREE.Bone();
   legLeft.name = 'leg-left';
-  legLeft.position.set(0.095, -0.02, 0);
+  legLeft.position.set(0.092, -0.02, 0);
   root.add(legLeft);
 
   const legRight = new THREE.Bone();
   legRight.name = 'leg-right';
-  legRight.position.set(-0.095, -0.02, 0);
+  legRight.position.set(-0.092, -0.02, 0);
   root.add(legRight);
 
   const bones = [root, torso, head, armLeft, armRight, legLeft, legRight];
-  // Compute world matrices of the rest skeleton BEFORE binding SkinnedMeshes!
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
   const torsoWorldY = 0.80 + 0.03;
   const headWorldY = torsoWorldY + 0.56;
 
-  // Stylized tapered torso (in bind-pose world space so boneInverse aligns 1:1 with torso bone!)
-  const torsoGeo = skinGeometryToBone(
-    cyl(style.female ? 0.148 : 0.178, style.female ? 0.128 : 0.152, 0.50, 16),
-    1
-  );
-  torsoGeo.scale(1.12, 1, 0.72);
-  torsoGeo.translate(0, torsoWorldY + 0.25, 0);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: style.top, roughness: 0.58, metalness: 0.04 });
+  // Sculpted LatheGeometry torso in bind-pose world space
+  const torsoGeo = skinGeometryToBone(buildContouredTorsoGeo(style.female), 1);
+  torsoGeo.translate(0, torsoWorldY, 0);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: style.top, roughness: 0.56, metalness: 0.04 });
   const bodyMesh = new THREE.SkinnedMesh(torsoGeo, bodyMat);
   bodyMesh.name = 'body-mesh';
   bodyMesh.castShadow = true;
@@ -211,11 +242,10 @@ function buildProceduralCharacter(key) {
   bodyMesh.bind(skeleton);
   rootGroup.add(bodyMesh);
 
-  // Sculpted stylized head (in bind-pose world space so boneInverse aligns 1:1 with head bone!)
-  const headGeo = skinGeometryToBone(new THREE.SphereGeometry(0.165, 20, 18), 2);
-  headGeo.scale(0.96, 1.06, 0.96);
-  headGeo.translate(0, headWorldY + 0.20, 0);
-  const skinMat = pMat(style.skin, 0.54, 0.02);
+  // Sculpted LatheGeometry stylized head in bind-pose world space
+  const headGeo = skinGeometryToBone(buildSculptedHeadGeo(), 2);
+  headGeo.translate(0, headWorldY, 0);
+  const skinMat = pMat(style.skin, 0.50, 0.02);
   const headMesh = new THREE.SkinnedMesh(headGeo, skinMat);
   headMesh.name = 'head-mesh';
   headMesh.castShadow = true;
@@ -223,98 +253,125 @@ function buildProceduralCharacter(key) {
   headMesh.bind(skeleton);
   rootGroup.add(headMesh);
 
-  const bottomMat = pMat(style.bottom, 0.72, 0.04);
-  const shoeMat = pMat(style.shoes, 0.45, 0.12);
-  const hairMat = pMat(style.hair, 0.60, 0.08);
-  const innerMat = pMat(style.inner || '#f2f4f7', 0.65, 0.02);
+  const bottomMat = pMat(style.bottom, 0.70, 0.04);
+  const shoeMat = pMat(style.shoes, 0.42, 0.14);
+  const hairMat = pMat(style.hair, 0.54, 0.10);
+  const innerMat = pMat(style.inner || '#f4f6f9', 0.60, 0.02);
 
-  // Neck + collar / blazer lapels
-  addPart(torso, cyl(0.056, 0.068, 0.10, 10), skinMat, [0, 0.52, 0]);
+  // Neck + tailored blazer/collar/shirt layering
+  addPart(torso, cyl(0.050, 0.062, 0.11, 12), skinMat, [0, 0.535, 0]);
   if (style.blazer || style.collar) {
-    addPart(torso, box(0.11, 0.22, 0.05), innerMat, [0, 0.37, 0.095]);
-    addPart(torso, cyl(0.075, 0.095, 0.055, 10), innerMat, [0, 0.49, 0.01]);
+    addPart(torso, box(0.095, 0.22, 0.045), innerMat, [0, 0.37, 0.092]);
+    addPart(torso, new THREE.TorusGeometry(0.072, 0.020, 8, 16), innerMat, [0, 0.505, 0.005], [Math.PI / 2.2, 0, 0]);
+    if (style.blazer) {
+      // Sculpted blazer lapels
+      const lapelMat = bodyMat;
+      addPart(torso, box(0.045, 0.24, 0.03), lapelMat, [0.06, 0.38, 0.105], [0, 0, -0.18]).userData.outfitPart = true;
+      addPart(torso, box(0.045, 0.24, 0.03), lapelMat, [-0.06, 0.38, 0.105], [0, 0, 0.18]).userData.outfitPart = true;
+    }
   }
   if (style.skirt) {
-    addPart(torso, cyl(0.135, 0.215, 0.30, 14), bottomMat, [0, -0.05, 0]);
+    // Flared A-line office skirt with ample stride clearance so legs never clip
+    const skirtPts = [[0.145, 0.14], [0.188, 0.03], [0.242, -0.22], [0.232, -0.23], [0.14, -0.22]].map(([r, y]) => new THREE.Vector2(r, y));
+    const skirtGeo = new THREE.LatheGeometry(skirtPts, 20);
+    skirtGeo.scale(1.02, 1, 0.96);
+    addPart(torso, skirtGeo, bottomMat, [0, -0.02, 0]);
   } else {
-    addPart(torso, cyl(0.155, 0.155, 0.14, 12), bottomMat, [0, 0.02, 0]);
-    // Belt accent
-    addPart(torso, cyl(0.158, 0.158, 0.032, 12), pMat('#1e2530', 0.4, 0.35), [0, 0.075, 0]);
+    addPart(torso, cyl(0.155, 0.162, 0.13, 14), bottomMat, [0, 0.02, 0]).scale.set(1.06, 1, 0.78);
+    addPart(torso, cyl(0.160, 0.160, 0.028, 14), pMat('#1b222e', 0.38, 0.4), [0, 0.078, 0]).scale.set(1.06, 1, 0.78);
+    addPart(torso, box(0.042, 0.034, 0.025), pMat('#d8b66c', 0.25, 0.8), [0, 0.078, 0.125], [0, 0, 0], false);
   }
   if (style.accessory === 'necklace') {
-    addPart(torso, new THREE.TorusGeometry(0.082, 0.01, 8, 16), pMat('#f2cf7e', 0.28, 0.75), [0, 0.48, 0.02], [Math.PI / 2.2, 0, 0]);
+    addPart(torso, new THREE.TorusGeometry(0.078, 0.010, 8, 18), pMat('#f2cf7e', 0.25, 0.8), [0, 0.49, 0.015], [Math.PI / 2.2, 0, 0]);
   }
 
-  // Arms + cuffs + hands
+  // Smoothly articulated arms (rounded shoulder, tapered upper arm, subtle elbow bend, forearm, hand)
   for (const [bone, side] of [[armLeft, 1], [armRight, -1]]) {
-    const sleeve = addPart(bone, cyl(0.054, 0.044, 0.30, 10), bodyMat, [side * 0.015, -0.15, 0]);
-    sleeve.userData.outfitPart = true;
-    addPart(bone, new THREE.SphereGeometry(0.054, 10, 8), bodyMat, [side * 0.01, -0.01, 0]).userData.outfitPart = true;
-    addPart(bone, cyl(0.04, 0.036, 0.09, 8), skinMat, [side * 0.015, -0.33, 0.01]);
-    addPart(bone, new THREE.SphereGeometry(0.042, 10, 8), skinMat, [side * 0.015, -0.38, 0.015]);
+    addPart(bone, new THREE.SphereGeometry(0.056, 12, 10), bodyMat, [0, 0, 0]).userData.outfitPart = true;
+    addPart(bone, new THREE.CapsuleGeometry(0.046, 0.15, 6, 12), bodyMat, [side * 0.01, -0.11, 0]).userData.outfitPart = true;
+    addPart(bone, new THREE.CapsuleGeometry(0.038, 0.14, 6, 10), style.blazer ? bodyMat : skinMat, [side * 0.015, -0.255, 0.022], [-0.14, 0, 0]).userData.outfitPart = style.blazer;
+    // Sculpted hand + thumb hint
+    const hand = addPart(bone, new THREE.SphereGeometry(0.040, 12, 10), skinMat, [side * 0.015, -0.37, 0.038]);
+    hand.scale.set(0.88, 1.12, 0.78);
   }
 
-  // Seamless hip/pelvis cap + legs + shoes (zero gap when standing, walking, or sitting)
-  addPart(root, new THREE.SphereGeometry(0.148, 12, 10), bottomMat, [0, 0.0, 0]);
+  // Seamless pelvis + articulated legs (thigh, knee contour, tapered calf, detailed sneakers)
+  const pelvis = addPart(root, new THREE.SphereGeometry(style.skirt ? 0.135 : 0.155, 14, 10), bottomMat, [0, 0.0, 0]);
+  pelvis.scale.set(1.02, 0.76, 0.80);
   for (const bone of [legLeft, legRight]) {
-    addPart(bone, new THREE.SphereGeometry(0.072, 10, 8), bottomMat, [0, 0, 0]);
-    addPart(bone, cyl(0.068, 0.052, 0.71, 10), style.skirt ? skinMat : bottomMat, [0, -0.355, 0]);
-    if (style.skirt) {
-      addPart(bone, cyl(0.072, 0.064, 0.22, 10), bottomMat, [0, -0.11, 0]);
-    }
-    addPart(bone, box(0.095, 0.078, 0.19), shoeMat, [0, -0.715, 0.035]);
-    addPart(bone, box(0.098, 0.02, 0.196), pMat('#eef2f6', 0.6, 0.05), [0, -0.75, 0.035]);
+    addPart(bone, new THREE.SphereGeometry(style.skirt ? 0.052 : 0.066, 10, 8), bottomMat, [0, 0, 0]);
+    const legMat = style.skirt ? skinMat : bottomMat;
+    addPart(bone, new THREE.CapsuleGeometry(style.skirt ? 0.050 : 0.060, 0.25, 6, 12), style.skirt ? bottomMat : legMat, [0, -0.16, 0]);
+    addPart(bone, new THREE.CapsuleGeometry(0.047, 0.30, 6, 12), legMat, [0, -0.47, -0.005]);
+    // Sculpted sneaker with rounded toe & crisp white sole
+    const shoe = addPart(bone, new THREE.CapsuleGeometry(0.046, 0.095, 6, 10), shoeMat, [0, -0.705, 0.035], [Math.PI / 2, 0, 0]);
+    shoe.scale.set(1.02, 1.0, 0.82);
+    addPart(bone, box(0.094, 0.022, 0.185), pMat('#f0f4f8', 0.55, 0.05), [0, -0.742, 0.035]);
   }
 
-  // Face: eyes with white sclera + dark pupil + shine, brows, nose, gentle smile
-  const scleraMat = pMat('#ffffff', 0.3, 0);
-  const irisMat = pMat('#1b2230', 0.18, 0.15);
-  const browMat = pMat(style.hair, 0.7, 0);
+  // Expressive stylized face: layered eyes with white sclera, colored iris, tiny white catchlight, brows, nose, warm smile
+  const scleraMat = pMat('#ffffff', 0.25, 0);
+  const irisMat = pMat(style.female ? '#241a2e' : '#1b2230', 0.14, 0.2);
+  const catchMat = glowMat('#ffffff', 0.6);
+  const browMat = pMat(style.hair, 0.65, 0);
   for (const sx of [-1, 1]) {
-    addPart(head, new THREE.SphereGeometry(0.025, 10, 8), scleraMat, [sx * 0.056, 0.21, 0.138], [0, 0, 0], false);
-    addPart(head, new THREE.SphereGeometry(0.017, 8, 8), irisMat, [sx * 0.056, 0.21, 0.152], [0, 0, 0], false);
-    addPart(head, box(0.044, 0.011, 0.01), browMat, [sx * 0.056, 0.248, 0.148], [0, 0, sx * -0.08], false);
+    const eyeW = addPart(head, new THREE.SphereGeometry(0.027, 10, 8), scleraMat, [sx * 0.054, 0.205, 0.132], [0, 0, 0], false);
+    eyeW.scale.set(1.05, 1.15, 0.65);
+    const iris = addPart(head, new THREE.SphereGeometry(0.018, 10, 8), irisMat, [sx * 0.054, 0.204, 0.146], [0, 0, 0], false);
+    iris.scale.set(1.0, 1.15, 0.6);
+    addPart(head, new THREE.SphereGeometry(0.0055, 6, 6), catchMat, [sx * 0.054 + 0.006, 0.213, 0.155], [0, 0, 0], false);
+    addPart(head, new THREE.CapsuleGeometry(0.0055, 0.032, 4, 6), browMat, [sx * 0.054, 0.246, 0.142], [0, 0, Math.PI / 2 + sx * -0.10], false);
     if (style.blush) {
-      addPart(head, new THREE.SphereGeometry(0.02, 8, 6), pMat(style.blush, 0.85, 0), [sx * 0.082, 0.17, 0.132], [0, 0, 0], false);
+      const bl = addPart(head, new THREE.SphereGeometry(0.022, 8, 6), pMat(style.blush, 0.85, 0), [sx * 0.084, 0.165, 0.124], [0, 0, 0], false);
+      bl.scale.set(1.2, 0.65, 0.5);
     }
   }
-  // Ears
-  addPart(head, new THREE.SphereGeometry(0.028, 8, 8), skinMat, [0.156, 0.195, 0], [0, 0, 0], false);
-  addPart(head, new THREE.SphereGeometry(0.028, 8, 8), skinMat, [-0.156, 0.195, 0], [0, 0, 0], false);
-  // Subtle nose + warm smile
-  addPart(head, new THREE.SphereGeometry(0.015, 8, 8), skinMat, [0, 0.182, 0.158], [0, 0, 0], false);
-  addPart(head, box(0.045, 0.009, 0.008), pMat('#c76e6b', 0.5, 0), [0, 0.14, 0.152], [0, 0, 0], false);
+  addPart(head, new THREE.SphereGeometry(0.026, 8, 8), skinMat, [0.152, 0.195, -0.005], [0, 0, 0], false);
+  addPart(head, new THREE.SphereGeometry(0.026, 8, 8), skinMat, [-0.152, 0.195, -0.005], [0, 0, 0], false);
+  addPart(head, new THREE.SphereGeometry(0.014, 8, 8), skinMat, [0, 0.178, 0.152], [0, 0, 0], false);
+  // Warm curved smile
+  addPart(head, new THREE.TorusGeometry(0.022, 0.0045, 6, 12, Math.PI * 0.85), pMat('#c96868', 0.45, 0), [0, 0.142, 0.142], [0.15, 0, Math.PI * 1.07], false);
 
   if (style.glasses) {
-    const frameMat = pMat('#202836', 0.25, 0.7);
-    addPart(head, new THREE.TorusGeometry(0.036, 0.006, 6, 16), frameMat, [0.056, 0.21, 0.165], [0, 0, 0], false);
-    addPart(head, new THREE.TorusGeometry(0.036, 0.006, 6, 16), frameMat, [-0.056, 0.21, 0.165], [0, 0, 0], false);
-    addPart(head, box(0.042, 0.008, 0.008), frameMat, [0, 0.21, 0.167], [0, 0, 0], false);
+    const frameMat = pMat('#1e2634', 0.22, 0.75);
+    addPart(head, new THREE.TorusGeometry(0.037, 0.0055, 6, 16), frameMat, [0.054, 0.205, 0.158], [0, 0, 0], false);
+    addPart(head, new THREE.TorusGeometry(0.037, 0.0055, 6, 16), frameMat, [-0.054, 0.205, 0.158], [0, 0, 0], false);
+    addPart(head, box(0.038, 0.007, 0.007), frameMat, [0, 0.206, 0.160], [0, 0, 0], false);
   }
   if (style.beard) {
-    addPart(head, new THREE.SphereGeometry(0.095, 10, 8), hairMat, [0, 0.115, 0.095], [0, 0, 0], false);
+    const bd = addPart(head, new THREE.SphereGeometry(0.088, 12, 8), hairMat, [0, 0.105, 0.088], [0, 0, 0], false);
+    bd.scale.set(1.12, 0.78, 0.85);
   }
 
-  // Sculpted hairstyles
-  addPart(head, new THREE.SphereGeometry(0.175, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat, [0, 0.225, -0.015]);
-  // Soft side bangs
+  // Volumetric multi-part hairstyles
+  const crown = addPart(head, new THREE.SphereGeometry(0.172, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat, [0, 0.232, -0.015]);
+  crown.scale.set(1.03, 1.04, 1.02);
+
   if (style.female) {
-    addPart(head, box(0.07, 0.12, 0.04), hairMat, [0.11, 0.23, 0.11], [0, 0.25, -0.2]);
-    addPart(head, box(0.07, 0.12, 0.04), hairMat, [-0.11, 0.23, 0.11], [0, -0.25, 0.2]);
+    // Flowing side-swept bangs
+    addPart(head, new THREE.CapsuleGeometry(0.034, 0.11, 5, 8), hairMat, [0.115, 0.235, 0.095], [0.15, 0.2, -0.28]);
+    addPart(head, new THREE.CapsuleGeometry(0.034, 0.11, 5, 8), hairMat, [-0.115, 0.235, 0.095], [0.15, -0.2, 0.28]);
+    addPart(head, new THREE.CapsuleGeometry(0.032, 0.09, 5, 8), hairMat, [0.025, 0.30, 0.115], [0.4, 0, 0.95]);
   }
-  if (style.hairStyle === 'wavy-bob') {
-    addPart(head, cyl(0.17, 0.195, 0.24, 14), hairMat, [0, 0.145, -0.045]);
+  if (style.hairStyle === 'long-wavy') {
+    // Lush layered wavy hair cascading past shoulders + golden hair clip
+    addPart(head, new THREE.CapsuleGeometry(0.15, 0.18, 8, 14), hairMat, [0, 0.11, -0.055]).scale.set(1.14, 1, 0.78);
+    addPart(head, new THREE.CapsuleGeometry(0.052, 0.22, 6, 10), hairMat, [0.135, 0.08, -0.02], [0.1, 0, -0.14]);
+    addPart(head, new THREE.CapsuleGeometry(0.052, 0.22, 6, 10), hairMat, [-0.135, 0.08, -0.02], [0.1, 0, 0.14]);
+    if (style.clip) addPart(head, box(0.042, 0.012, 0.014), pMat(style.clip, 0.25, 0.8), [0.11, 0.275, 0.115], [0, 0.3, -0.25], false);
   } else if (style.hairStyle === 'ponytail') {
-    addPart(head, cyl(0.165, 0.16, 0.14, 12), hairMat, [0, 0.19, -0.03]);
-    addPart(head, new THREE.CapsuleGeometry(0.055, 0.20, 6, 10), hairMat, [0, 0.17, -0.21], [0.35, 0, 0]);
+    addPart(head, new THREE.SphereGeometry(0.165, 14, 12), hairMat, [0, 0.21, -0.035]).scale.set(1.0, 0.9, 0.95);
+    addPart(head, new THREE.TorusGeometry(0.042, 0.012, 6, 12), pMat('#5ad1ba', 0.4, 0.1), [0, 0.26, -0.165], [Math.PI / 3, 0, 0]);
+    addPart(head, new THREE.CapsuleGeometry(0.056, 0.24, 8, 12), hairMat, [0, 0.14, -0.22], [0.38, 0, 0]);
   } else if (style.hairStyle === 'bun') {
-    addPart(head, new THREE.SphereGeometry(0.082, 12, 10), hairMat, [0, 0.365, -0.085]);
-    addPart(head, new THREE.TorusGeometry(0.072, 0.015, 6, 14), pMat('#e86884', 0.4, 0.1), [0, 0.345, -0.08], [Math.PI / 2, 0, 0]);
+    addPart(head, new THREE.SphereGeometry(0.082, 12, 10), hairMat, [0, 0.375, -0.08]);
+    addPart(head, new THREE.TorusGeometry(0.072, 0.015, 6, 14), pMat('#e86884', 0.4, 0.1), [0, 0.355, -0.075], [Math.PI / 2, 0, 0]);
   } else if (style.hairStyle === 'twintails') {
-    addPart(head, new THREE.CapsuleGeometry(0.046, 0.18, 6, 10), hairMat, [0.175, 0.14, -0.06], [0, 0, -0.26]);
-    addPart(head, new THREE.CapsuleGeometry(0.046, 0.18, 6, 10), hairMat, [-0.175, 0.14, -0.06], [0, 0, 0.26]);
-  } else if (style.hairStyle === 'textured-short' || style.hairStyle === 'undercut') {
-    addPart(head, box(0.24, 0.075, 0.22), hairMat, [0, 0.34, 0.01]);
+    addPart(head, new THREE.CapsuleGeometry(0.048, 0.20, 6, 10), hairMat, [0.175, 0.14, -0.05], [0.1, 0, -0.28]);
+    addPart(head, new THREE.CapsuleGeometry(0.048, 0.20, 6, 10), hairMat, [-0.175, 0.14, -0.05], [0.1, 0, 0.28]);
+  } else if (style.hairStyle === 'quiff' || style.hairStyle === 'undercut') {
+    addPart(head, new THREE.CapsuleGeometry(0.072, 0.13, 6, 10), hairMat, [0.01, 0.355, 0.035], [0.15, 0, Math.PI / 2 - 0.15]);
+    addPart(head, new THREE.CapsuleGeometry(0.055, 0.11, 6, 10), hairMat, [-0.04, 0.34, -0.02], [0, 0, Math.PI / 2 + 0.15]);
   }
 
   return { scene: rootGroup, animations: buildCharacterAnimations() };
@@ -336,11 +393,8 @@ function buildFurniture(name) {
   if (name === 'desk' || name === 'deskcorner' || name === 'table') {
     const w = name === 'table' ? 2.6 : 1.82;
     const d = name === 'table' ? 1.12 : 0.76;
-    // Chamfered wood desktop
     addPart(g, box(w, 0.045, d), wood, [0, 0.745, 0]);
-    // Recessed steel apron frame
     addPart(g, box(w - 0.16, 0.055, d - 0.16), steel, [0, 0.695, 0]);
-    // Sleigh / modern architectural legs
     for (const sx of [-1, 1]) {
       const lx = sx * (w / 2 - 0.08);
       addPart(g, box(0.05, 0.72, 0.05), steel, [lx, 0.36, d / 2 - 0.09]);
@@ -348,7 +402,6 @@ function buildFurniture(name) {
       addPart(g, box(0.05, 0.04, d - 0.18), steel, [lx, 0.02, 0]);
     }
     if (name === 'desk') {
-      // Modesty back panel + dark leather desk pad + drawer pedestal
       addPart(g, box(w - 0.22, 0.32, 0.025), steel, [0, 0.52, -d / 2 + 0.09]);
       addPart(g, box(0.76, 0.008, 0.34), pMat('#1d2633', 0.82, 0.05), [-0.05, 0.772, 0.12], [0, 0, 0], false);
       addPart(g, box(0.40, 0.56, 0.56), pMat('#2a3646', 0.5, 0.2), [w / 2 - 0.32, 0.32, 0.02]);
@@ -383,7 +436,6 @@ function buildFurniture(name) {
   if (name === 'chairdesk' || name === 'chairmoderncushion' || name === 'stoolbar') {
     const seatY = name === 'stoolbar' ? 0.63 : 0.44;
     if (name === 'chairdesk') {
-      // 5-star caster base + pneumatic lift + ergonomic mesh backrest (-Z) + armrests
       addPart(g, cyl(0.032, 0.038, 0.34, 10), chrome, [0, 0.23, 0]);
       for (let i = 0; i < 5; i++) {
         const a = (i * Math.PI * 2) / 5;
@@ -413,7 +465,6 @@ function buildFurniture(name) {
   }
 
   if (name === 'computerscreen') {
-    // Facing +Z with exact 2-triangle PlaneGeometry screen (name === 'metal') for displays.js!
     addPart(g, box(0.24, 0.014, 0.16), chrome, [0, 0.007, 0]);
     addPart(g, box(0.055, 0.13, 0.032), chrome, [0, 0.075, -0.035], [-0.12, 0, 0]);
     addPart(g, box(0.54, 0.32, 0.026), steel, [0, 0.24, -0.012]);
@@ -422,7 +473,6 @@ function buildFurniture(name) {
   }
 
   if (name === 'televisionmodern') {
-    // Facing +Z with 2-triangle PlaneGeometry screen for PS5 game & meeting room agenda!
     addPart(g, box(1.38, 0.78, 0.045), steel, [0, 0.43, -0.015]);
     addScreenPlane(g, 1.32, 0.72, [0, 0.43, 0.012]);
     for (const sx of [-0.46, 0.46]) {
@@ -442,7 +492,6 @@ function buildFurniture(name) {
   if (name === 'computerkeyboard') {
     addPart(g, box(0.34, 0.022, 0.13), steel, [-0.04, 0.011, 0]);
     addPart(g, box(0.31, 0.009, 0.10), pMat('#d5dde8', 0.5, 0.1), [-0.04, 0.024, 0], [0, 0, 0], false);
-    // Wireless mouse next to keyboard
     addPart(g, new THREE.CapsuleGeometry(0.025, 0.038, 4, 8), steel, [0.18, 0.016, 0.01], [Math.PI / 2, 0, 0], false);
     return g;
   }
@@ -465,7 +514,6 @@ function buildFurniture(name) {
       addPart(g, box(cw - 0.03, 0.21, d - 0.14), fabric, [cx, 0.28, 0.05]);
       addPart(g, box(cw - 0.04, 0.42, 0.18), fabric, [cx, 0.58, -d / 2 + 0.13], [-0.1, 0, 0]);
     }
-    // Padded arms
     addPart(g, box(0.16, 0.38, d), fabric, [-w / 2 + 0.08, 0.38, 0]);
     addPart(g, box(0.16, 0.38, d), fabric, [w / 2 - 0.08, 0.38, 0]);
     if (name === 'loungesofa') {
@@ -529,7 +577,7 @@ function buildFurniture(name) {
     for (let i = 0; i < 7; i++) {
       const y = 0.24 + i * 0.235;
       addPart(g, box(0.66, 0.18, 0.04), pMat('#222e3d', 0.35, 0.55), [0, y, 0.40]);
-      addPart(g, box(0.06, 0.025, 0.02), glowMat(i % 3 === 0 ? '#4ff2c2' : '#4ec3ff', 1.6), [-0.24, y, 0.425], [0, 0, 0], false);
+      addPart(g, box(0.06, 0.025, 0.02), glowMat(i % 3 === 0 ? '#38bdf8' : '#4ff2c2', 1.6), [-0.24, y, 0.425], [0, 0, 0], false);
       addPart(g, box(0.14, 0.02, 0.02), glowMat('#78d7ff', 0.85), [0.12, y, 0.425], [0, 0, 0], false);
     }
     return g;
@@ -540,7 +588,6 @@ function buildFurniture(name) {
     const s = small ? 0.52 : 1.0;
     addPart(g, cyl(0.22 * s, 0.16 * s, 0.36 * s, 14), pMat('#d8cfc4', 0.58, 0.05), [0, 0.18 * s, 0]);
     addPart(g, cyl(0.19 * s, 0.19 * s, 0.04 * s, 12), pMat('#3d2e22', 0.9, 0), [0, 0.35 * s, 0]);
-    // Multi-stem indoor botanical plant
     const stemMat = pMat('#4a693d', 0.75, 0);
     const leaf1 = pMat('#2d824f', 0.55, 0.04);
     const leaf2 = pMat('#3ea162', 0.52, 0.04);
@@ -626,21 +673,20 @@ function buildFurniture(name) {
 function buildVehicle(kind) {
   const g = new THREE.Group();
   const colors = {
-    sedan: '#2d74c4',
+    sedan: '#2b7cd4',
     taxi: '#f2ba2e',
     van: '#e6edf5',
     delivery: '#de7833',
     ambulance: '#f5f8fc',
     'garbage-truck': '#338556',
   };
-  const body = pMat(colors[kind] || '#3c78b8', 0.34, 0.32);
-  const windowGlass = pMat('#1b2e45', 0.15, 0.65);
-  const bumper = pMat('#202630', 0.65, 0.2);
-  const wheelMat = pMat('#181c22', 0.85, 0.1);
-  const hubMat = pMat('#b8c4d1', 0.3, 0.75);
+  const body = pMat(colors[kind] || '#3c78b8', 0.32, 0.35);
+  const windowGlass = pMat('#172a40', 0.12, 0.72);
+  const bumper = pMat('#1c222c', 0.65, 0.2);
+  const wheelMat = pMat('#161a20', 0.85, 0.1);
+  const hubMat = pMat('#c2cedb', 0.28, 0.8);
   const tall = ['van', 'delivery', 'ambulance', 'garbage-truck'].includes(kind);
 
-  // Lower body + bumpers
   addPart(g, box(0.92, 0.34, 2.08), body, [0, 0.35, 0]);
   addPart(g, box(0.94, 0.12, 0.14), bumper, [0, 0.22, 1.02]);
   addPart(g, box(0.94, 0.12, 0.14), bumper, [0, 0.22, -1.02]);
@@ -654,7 +700,6 @@ function buildVehicle(kind) {
     addPart(g, box(0.84, 0.22, 0.94), windowGlass, [0, 0.67, -0.06]);
   }
 
-  // Headlights (+Z) & brake lights (-Z)
   addPart(g, box(0.20, 0.08, 0.04), glowMat('#fff6d1', 1.6), [0.30, 0.38, 1.05], [0, 0, 0], false);
   addPart(g, box(0.20, 0.08, 0.04), glowMat('#fff6d1', 1.6), [-0.30, 0.38, 1.05], [0, 0, 0], false);
   addPart(g, box(0.22, 0.08, 0.04), glowMat('#ff3b3b', 1.4), [0.30, 0.38, -1.05], [0, 0, 0], false);
@@ -677,34 +722,44 @@ function buildVehicle(kind) {
 }
 
 // ============================================================================
-// 4. LUSH LAYERED TREES (Cities: Skylines Stylized Foliage)
+// 4. MULTI-SPECIES TREES (Broad Canopy, Conical Cypress, Layered Park Tree)
 // ============================================================================
 function buildTree(variant = 'default') {
   const g = new THREE.Group();
   const s = variant === 'small' ? 0.72 : variant === 'tall' ? 1.18 : 1.0;
-  const trunk = pMat('#634632', 0.86, 0);
-  const c1 = pMat('#2c7246', 0.78, 0.02);
-  const c2 = pMat('#3e9158', 0.75, 0.02);
+  const trunk = pMat('#614430', 0.86, 0);
+  const c1 = pMat('#296e43', 0.78, 0.02);
+  const c2 = pMat('#3c8f56', 0.75, 0.02);
   const c3 = pMat('#54ab6c', 0.72, 0.02);
 
-  addPart(g, cyl(0.10 * s, 0.17 * s, 1.15 * s, 8), trunk, [0, 0.575 * s, 0]);
-  addPart(g, new THREE.DodecahedronGeometry(0.72 * s, 1), c1, [0, 1.38 * s, 0]);
-  addPart(g, new THREE.DodecahedronGeometry(0.56 * s, 1), c2, [0.28 * s, 1.72 * s, 0.18 * s]);
-  addPart(g, new THREE.DodecahedronGeometry(0.52 * s, 1), c2, [-0.26 * s, 1.62 * s, -0.20 * s]);
-  addPart(g, new THREE.DodecahedronGeometry(0.46 * s, 1), c3, [0.05 * s, 2.02 * s, -0.05 * s]);
+  if (variant === 'tall') {
+    // Layered conical cypress / pine silhouette
+    addPart(g, cyl(0.09 * s, 0.16 * s, 1.0 * s, 8), trunk, [0, 0.5 * s, 0]);
+    addPart(g, new THREE.ConeGeometry(0.74 * s, 1.2 * s, 10), c1, [0, 1.25 * s, 0]);
+    addPart(g, new THREE.ConeGeometry(0.58 * s, 1.05 * s, 10), c2, [0, 1.85 * s, 0]);
+    addPart(g, new THREE.ConeGeometry(0.38 * s, 0.85 * s, 10), c3, [0, 2.38 * s, 0]);
+    return g;
+  }
+
+  addPart(g, cyl(0.10 * s, 0.18 * s, 1.15 * s, 8), trunk, [0, 0.575 * s, 0]);
+  addPart(g, new THREE.IcosahedronGeometry(0.72 * s, 1), c1, [0, 1.40 * s, 0]);
+  addPart(g, new THREE.IcosahedronGeometry(0.56 * s, 1), c2, [0.30 * s, 1.72 * s, 0.18 * s]);
+  addPart(g, new THREE.IcosahedronGeometry(0.52 * s, 1), c2, [-0.28 * s, 1.64 * s, -0.20 * s]);
+  addPart(g, new THREE.IcosahedronGeometry(0.46 * s, 1), c3, [0.05 * s, 2.04 * s, -0.05 * s]);
   return g;
 }
 
 // ============================================================================
-// 5. SERVICE PAVILIONS (Kios / Pos Layanan)
+// 5. SERVICE PAVILIONS (Modern Café Kiosk / Community Post)
 // ============================================================================
 function buildServiceBuilding(variant = 'b') {
   const g = new THREE.Group();
-  const accent = variant === 'b' ? '#2c7d78' : '#3d6b9c';
-  addPart(g, box(1.0, 0.88, 0.96), pMat('#e8e4da', 0.65, 0.05), [0, 0.44, 0]);
-  addPart(g, box(1.06, 0.12, 1.04), pMat(accent, 0.45, 0.2), [0, 0.94, 0]);
-  addPart(g, box(0.72, 0.42, 0.04), glowMat('#ffe5b4', 0.5), [0, 0.46, 0.49], [0, 0, 0], false);
-  addPart(g, box(0.76, 0.06, 0.18), pMat(accent, 0.45, 0.2), [0, 0.70, 0.55]);
+  const accent = variant === 'b' ? '#25808a' : '#3a6eb0';
+  addPart(g, box(1.0, 0.86, 0.94), pMat('#ece8df', 0.62, 0.05), [0, 0.43, 0]);
+  // Sloped modern architectural roof
+  addPart(g, box(1.12, 0.10, 1.12), pMat(accent, 0.42, 0.22), [0, 0.92, 0.04], [0.08, 0, 0]);
+  addPart(g, box(0.74, 0.44, 0.04), glowMat('#ffe5b4', 0.55), [0, 0.46, 0.48], [0, 0, 0], false);
+  addPart(g, box(0.80, 0.05, 0.22), pMat(accent, 0.45, 0.2), [0, 0.72, 0.56]);
   return g;
 }
 
