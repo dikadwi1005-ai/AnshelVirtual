@@ -18,29 +18,34 @@
     <div id="room-labels"></div>
     <div id="scene-message" role="status">Memuat kantor 3D…</div>
 
-    <div class="brand hud">
-      <img src="/favicon.svg" alt="" width="35" height="35">
-      <strong>Anshel <span>Virtual Tech</span></strong>
-    </div>
-    <div class="status-hud hud">
-      <span class="tag" id="phase"><i></i><span>Memuat status</span></span>
-      <span class="clock"><strong id="clock">--:--</strong><small>WIB</small></span>
-    </div>
-    <div class="utilities hud" aria-label="Kontrol aplikasi">
-      <button class="icon-button" id="light-toggle" aria-label="Tampilkan malam" title="Tampilkan malam" type="button" data-icon="moon"></button>
-      <button class="icon-button" id="building-toggle" aria-label="Gedung Utuh" title="Gedung Utuh" type="button" data-icon="building"><span>Gedung Utuh</span></button>
-      <button class="icon-button" data-panel="settings" aria-label="Pengaturan" title="Pengaturan" type="button" data-icon="settings"></button>
-      <button class="icon-button" data-camera="fullscreen" aria-label="Layar penuh" title="Layar penuh" type="button" data-icon="fullscreen"></button>
-    </div>
+    <header class="topbar">
+      <div class="brand-bar hud">
+        <img src="/favicon.svg" alt="" width="30" height="30">
+        <div class="brand-text">
+          <strong>Anshel <span>Virtual Tech</span></strong>
+          <div class="brand-meta">
+            <span class="tag" id="phase"><i></i><span>Memuat status</span></span>
+            <span class="clock"><strong id="clock">--:--</strong><small>WIB</small></span>
+            <span class="worker-chip" title="Status worker"><i id="worker-light"></i><span id="worker-status">Worker</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="utilities hud" aria-label="Kontrol aplikasi">
+        <button class="icon-button" id="light-toggle" aria-label="Tampilkan malam" title="Tampilkan malam" type="button" data-icon="moon"></button>
+        <button class="icon-button" id="building-toggle" aria-label="Gedung Utuh" title="Gedung Utuh" type="button" data-icon="building"><span>Gedung Utuh</span></button>
+        <span class="hud-sep" aria-hidden="true"></span>
+        <button class="icon-button" data-camera="reset" aria-label="Reset kamera" title="Reset kamera" type="button" data-icon="reset"></button>
+        <button class="icon-button" id="character-mode" aria-label="Main sebagai Dika" title="Main sebagai Dika" aria-pressed="false" type="button" data-icon="character" disabled></button>
+        <button class="icon-button" data-panel="settings" aria-label="Pengaturan" title="Pengaturan" type="button" data-icon="settings"></button>
+        <button class="icon-button" data-camera="fullscreen" aria-label="Layar penuh" title="Layar penuh" type="button" data-icon="fullscreen"></button>
+      </div>
+    </header>
 
     <div class="navigation-hud">
-      <div class="camera hud" aria-label="Kontrol kamera">
+      <div class="camera hud" aria-label="Zoom kamera">
         <button class="icon-button" data-camera="zoomIn" aria-label="Perbesar" title="Perbesar" type="button" data-icon="zoomIn"></button>
         <button class="icon-button" data-camera="zoomOut" aria-label="Perkecil" title="Perkecil" type="button" data-icon="zoomOut"></button>
-        <button class="icon-button" data-camera="reset" aria-label="Lihat seluruh kantor" title="Lihat seluruh kantor" type="button" data-icon="reset"></button>
-        <button class="icon-button" id="character-mode" aria-label="Main sebagai Dika" title="Main sebagai Dika" aria-pressed="false" type="button" data-icon="character" disabled></button>
       </div>
-      <div class="worker-status hud"><i id="worker-light"></i><span id="worker-status">Memeriksa worker</span></div>
     </div>
     <div id="character-controls" hidden>
       <p class="hud">WASD · Seret untuk melihat</p>
@@ -57,8 +62,9 @@
       <button class="nav-button" data-panel="automation" type="button" data-icon="automation"><span>Leads</span></button>
       <button class="nav-button" data-panel="studio" type="button" data-icon="studio"><span>Studio</span></button>
       <button class="nav-button" data-panel="monitor" type="button" data-icon="monitor"><span>Monitor</span></button>
+      <span class="hud-sep dock-sep" aria-hidden="true"></span>
+      <button class="primary dock-cta" id="new-task" type="button" data-icon="plus"><span>Tugas baru</span></button>
     </nav>
-    <button class="primary floating-task" id="new-task" type="button" data-icon="plus"><span>Tugas baru</span></button>
 
     <aside class="inspector hud" aria-label="Detail kantor" hidden>
       <div class="inspector-heading">

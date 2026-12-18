@@ -189,16 +189,20 @@ function buildProceduralCharacter(key) {
   root.add(legRight);
 
   const bones = [root, torso, head, armLeft, armRight, legLeft, legRight];
+  // Compute world matrices of the rest skeleton BEFORE binding SkinnedMeshes!
+  root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
+  const torsoWorldY = 0.80 + 0.03;
+  const headWorldY = torsoWorldY + 0.56;
 
-  // Stylized tapered torso (chest + waist)
+  // Stylized tapered torso (in bind-pose world space so boneInverse aligns 1:1 with torso bone!)
   const torsoGeo = skinGeometryToBone(
-    cyl(style.female ? 0.145 : 0.175, style.female ? 0.125 : 0.15, 0.48, 14),
+    cyl(style.female ? 0.148 : 0.178, style.female ? 0.128 : 0.152, 0.50, 16),
     1
   );
   torsoGeo.scale(1.12, 1, 0.72);
-  torsoGeo.translate(0, 0.26, 0);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: style.top, roughness: 0.62, metalness: 0.04 });
+  torsoGeo.translate(0, torsoWorldY + 0.25, 0);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: style.top, roughness: 0.58, metalness: 0.04 });
   const bodyMesh = new THREE.SkinnedMesh(torsoGeo, bodyMat);
   bodyMesh.name = 'body-mesh';
   bodyMesh.castShadow = true;
@@ -207,11 +211,11 @@ function buildProceduralCharacter(key) {
   bodyMesh.bind(skeleton);
   rootGroup.add(bodyMesh);
 
-  // Sculpted stylized head
-  const headGeo = skinGeometryToBone(new THREE.SphereGeometry(0.165, 18, 16), 2);
+  // Sculpted stylized head (in bind-pose world space so boneInverse aligns 1:1 with head bone!)
+  const headGeo = skinGeometryToBone(new THREE.SphereGeometry(0.165, 20, 18), 2);
   headGeo.scale(0.96, 1.06, 0.96);
-  headGeo.translate(0, 0.20, 0);
-  const skinMat = pMat(style.skin, 0.56, 0.02);
+  headGeo.translate(0, headWorldY + 0.20, 0);
+  const skinMat = pMat(style.skin, 0.54, 0.02);
   const headMesh = new THREE.SkinnedMesh(headGeo, skinMat);
   headMesh.name = 'head-mesh';
   headMesh.castShadow = true;

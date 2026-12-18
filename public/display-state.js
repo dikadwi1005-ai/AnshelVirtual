@@ -3,9 +3,10 @@ export const displayModes={
 };
 
 export function displayState(office,division) {
-  const job=office?.automationWork?.[division];
-  if (job?.until>office.now) return {mode:'running',kind:job.kind};
-  const plan=office?.people?.[division];
+  if (!office) return {mode:'idle',kind:null};
+  const job=office.automationWork?.[division];
+  if (job && Number.isFinite(office.now) && job.until>office.now) return {mode:'running',kind:job.kind};
+  const plan=office.people?.[division];
   const task=plan?.task;
   if (!task) return {mode:'idle',kind:null};
   if (plan.executing && task.status==='running') return {mode:'running',kind:task.kind ?? null};

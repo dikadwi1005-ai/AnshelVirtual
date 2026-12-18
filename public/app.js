@@ -274,6 +274,12 @@ function title(kicker,title) {
   $('panel-title').textContent=title;
 }
 
+function statBar(label,value) {
+  const v=Math.max(0,Math.min(100,Math.round(Number(value)||0)));
+  const tone=v>=70?'high':v>=40?'mid':'low';
+  return '<div class="meter-row"><span>'+label+'</span><div class="meter-track"><i class="meter-fill '+tone+'" style="width:'+v+'%"></i></div><b>'+v+'%</b></div>';
+}
+
 function updateEmployee() {
   const plan = office?.people[selected];
   const element=$('employee-status');
@@ -286,23 +292,26 @@ function updateEmployee() {
   }
   const moving=['walking','aligning','sitting','departing'].includes(actor?.stage);
   const workStatus=plan.executing?'Eksekusi berjalan':plan.task?.status==='blocked'?'Tugas terhambat':
-    plan.task ? (!office.worker || !office.capabilities.includes(plan.task.kind) ? 'Menunggu worker' : 'Dalam antrean') : 'Tanpa tugas aktif';
-  const activity=moving ? (plan.executing?'Menuju meja kerja':actor?.activity==='home'?'Dalam perjalanan pulang':
-    actor?.activity==='pickup'?'Menuju titik pengambilan':actor && (Math.abs(actor.x)>34 || actor.z<-29 || actor.z>29)?
-      'Dalam perjalanan ke kantor':'Berjalan') :
+    plan.task ? (!office.worker || !office.capabilities.includes(plan.task.kind) ? 'Menunggu worker' : 'Dalam antrean') : 'Siap';
+  const activity=moving ? (plan.executing?'Menuju meja kerja':actor?.activity==='home'?'Pulang ke rumah':
+    actor?.activity==='pickup'?'Ambil pesanan':actor && (Math.abs(actor.x)>34 || actor.z<-29 || actor.z>29)?
+      'Menuju kantor':'Berjalan') :
     actor?.animation?.endsWith('speak')?'Sedang berbicara':activities[actor?.activity ?? plan.activity];
-  const markup=stats([
-    ['Aktivitas',activity],['Status kerja',workStatus],
-    ['Suasana hati',life?.mood ?? plan.mood],
-    ...(life ? [['Energi',life.needs.energy],['Fokus',life.needs.focus],['Sosial',life.needs.social],
-      ['Istirahat',life.needs.rest],['Hiburan',life.needs.fun]].map(([label,value])=>[label,value+'%']) :
-      [['Energi',plan.energy+'%']]),
-  ])+(plan.task?'<p class="status-text">'+escape(plan.task.description)+'</p>':'');
+  const mood=life?.mood ?? plan.mood;
+  const meters=life
+    ? [['Energi',life.needs.energy],['Fokus',life.needs.focus],['Sosial',life.needs.social],['Istirahat',life.needs.rest],['Hiburan',life.needs.fun]].map(([l,v])=>statBar(l,v)).join('')
+    : statBar('Energi',plan.energy);
+  const markup='<div class="chip-row">'+
+    '<span class="chip accent">'+escape(activity||'Aktif')+'</span>'+
+    '<span class="chip">'+escape(workStatus)+'</span>'+
+    '<span class="chip">'+escape(mood||'Tenang')+'</span>'+
+  '</div><div class="meter-group">'+meters+'</div>'+
+  (plan.task?'<p class="status-text">'+escape(plan.task.description)+'</p>':'');
   if (element.innerHTML!==markup) element.innerHTML=markup;
   const social=$('employee-social');
   if (!social) return;
-  const details=(life?.relations.length?'<p class="section-label">Rekan yang sering diajak bicara</p>'+
-    stats(life.relations.map(({id,value})=>[team(id).employee,value+'%'])):'')+
+  const details=(life?.relations.length?'<p class="section-label">Rekan akrab</p><div class="meter-group">'+
+    life.relations.map(({id,value})=>statBar(team(id).employee,value)).join('')+'</div>':'')+
     '<p class="section-label">Obrolan terakhir</p>'+
     (life?.history.length?'<ul class="task-list">'+life.history.map(item=>'<li class="task-card"><strong>'+
       escape(team(item.speaker).employee)+' · '+escape(item.room==='dika'?'Obrolan dengan Dika':roomById[item.room]?.label ?? activities[item.room] ?? 'Kantor')+
@@ -310,17 +319,28 @@ function updateEmployee() {
   if (social.innerHTML!==details) social.innerHTML=details;
 }
 
+let officeTab='staff';
 function renderOffice() {
   const person = team(selected);
   if (person) {
     const profile=employeeProfile(person.id);
+    const room=roomById[person.id];
+    const hasDisplay=scene?.displayTypes(person.id).length;
     title(person.name,person.employee);
-    $('panel-content').innerHTML = stats([['Jabatan',person.role],['Keahlian',person.specialty],['Kepribadian',person.personality],
-      ['Tampilan',profile.presentation],['Pakaian',person.id===partner?'Jas formal senada dengan Dika':profile.outfit]])+
-      '<div id="employee-status"></div><div class="context-actions">'+(characterActive?
+    $('panel-content').innerHTML =
+      '<div class="profile-hero">'+
+        '<span class="hero-avatar" style="--swatch:'+(room?.accent||'#52b8a5')+'">'+escape(person.employee[0])+'</span>'+
+        '<div><strong>'+escape(person.role)+'</strong><small>'+escape(person.specialty)+' · '+escape(person.personality)+'</small></div>'+
+      '</div>'+
+      '<div id="employee-status"></div>'+
+      '<div class="context-actions">'+(characterActive?
         '<button id="chat-employee" type="button">Ajak ngobrol</button><button id="invite-employee" type="button">Panggil ke Atrium</button>':
-        '<button id="focus-employee" type="button">Fokus karyawan</button><button id="follow" type="button">'+
-        (scene?.isFollowing(selected)?'Berhenti mengikuti':'Ikuti dengan kamera')+'</button>')+'</div><div id="employee-social"></div>'+
+        '<button id="focus-employee" type="button">Fokus kamera</button><button id="follow" type="button">'+
+        (scene?.isFollowing(selected)?'Berhenti ikuti':'Ikuti staf')+'</button>')+
+        (hasDisplay?'<button type="button" data-workstation="'+person.id+'">Lihat layar</button>':'')+
+        '<button type="button" data-directory>Daftar tim</button>'+
+      '</div>'+
+      '<div id="employee-social"></div>'+
       '<p class="section-label">Tugas terbaru</p>'+renderTasks(office.tasks.filter(task=>task.division===person.id).slice(0,3),false);
     updateEmployee();
     return;
@@ -337,8 +357,22 @@ function renderOffice() {
       '<button type="button" data-directory>Semua ruang</button></div>';
     return;
   }
-  title('Denah kantor','Ruang');
-  $('panel-content').innerHTML=Object.entries(wings).map(([key,label])=>
+  title('Anshel HQ','Kantor & Tim');
+  const tabs='<div class="panel-tabs two" role="tablist">'+
+    [['staff','Tim (12)'],['rooms','Denah Ruang']].map(([id,label])=>
+      '<button type="button" role="tab" class="panel-tab'+(officeTab===id?' active':'')+'" data-office-tab="'+id+'" aria-selected="'+String(officeTab===id)+'">'+label+'</button>'
+    ).join('')+'</div>';
+  if (officeTab==='staff') {
+    $('panel-content').innerHTML=tabs+'<div class="roster">'+divisions.map(p=>{
+      const r=roomById[p.id];
+      const act=activities[office.people?.[p.id]?.activity]||'Aktif';
+      return '<button type="button" class="person" data-employee="'+p.id+'">'+
+        '<span class="initial" style="--swatch:'+(r?.accent||'#52b8a5')+'">'+escape(p.employee[0])+'</span>'+
+        '<span><strong>'+escape(p.employee)+'</strong><small>'+escape(p.name)+' · '+escape(act)+'</small></span><span>›</span></button>';
+    }).join('')+'</div>';
+    return;
+  }
+  $('panel-content').innerHTML=tabs+Object.entries(wings).map(([key,label])=>
     '<p class="section-label">'+label+'</p><div class="quick-rooms">'+rooms.filter(item=>item.wing===key).map(item=>
       '<button type="button" data-room="'+item.id+'">'+item.label+'</button>').join('')+'</div>').join('');
 }
@@ -610,6 +644,7 @@ $('panel-content').addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if (!button) return;
   if (button.dataset.taskTab) { taskTab=button.dataset.taskTab; return render(); }
+  if (button.dataset.officeTab) { officeTab=button.dataset.officeTab; return render(); }
   if (button.dataset.district) return scene?.focusDistrict(button.dataset.district);
   if (button.id==='minimize-display') return scene?.closeDisplay();
   if (button.dataset.workstation) return openWorkstation({room:button.dataset.workstation});
