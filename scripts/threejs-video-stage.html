@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <style>
-    html, body { margin: 0; padding: 0; width: 720px; height: 1280px; overflow: hidden; background: #070b14; }
+    html, body { margin: 0; padding: 0; width: 720px; height: 1280px; overflow: hidden; background: #0f172a; }
     canvas { display: block; }
   </style>
 </head>
@@ -14,253 +14,461 @@ import * as THREE from '/three.module.js';
 const W = 720;
 const H = 1280;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H, false);
 renderer.setPixelRatio(1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#090d1a');
-scene.fog = new THREE.FogExp2('#090d1a', 0.048);
+scene.background = new THREE.Color('#131b2e');
+scene.fog = new THREE.Fog('#131b2e', 11, 26);
 
-const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 100);
-camera.position.set(0, 2.2, 7.6);
-camera.lookAt(0, 1.3, 0);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 80);
 
-// Lights
-const hemi = new THREE.HemisphereLight('#a5d8ff', '#161b33', 1.15);
+// Warm cinematic 3-point + window lighting (Pixar/Shorts look)
+const hemi = new THREE.HemisphereLight('#e0f2fe', '#1e293b', 1.25);
 scene.add(hemi);
 
-const keyLight = new THREE.DirectionalLight('#ffffff', 1.8);
-keyLight.position.set(4, 8, 6);
-keyLight.castShadow = true;
-scene.add(keyLight);
+const sun = new THREE.DirectionalLight('#fff7ed', 2.0);
+sun.position.set(5, 9, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun);
 
-const rimLight = new THREE.PointLight('#38bdf8', 4.5, 18);
-rimLight.position.set(-3.5, 3.8, -2.5);
-scene.add(rimLight);
+const warmRim = new THREE.PointLight('#fb923c', 4.0, 16);
+warmRim.position.set(-4, 4, -2);
+scene.add(warmRim);
 
-const fillLight = new THREE.PointLight('#f472b6', 3.0, 16);
-fillLight.position.set(3.5, 2.2, 2.5);
-scene.add(fillLight);
+const coolRim = new THREE.PointLight('#38bdf8', 4.0, 16);
+coolRim.position.set(4, 3.8, -2);
+scene.add(coolRim);
 
-// Studio floating pedestal
-const stageGroup = new THREE.Group();
-scene.add(stageGroup);
+// === STYLIZED 3D OFFICE / CAFE ROOM ENVIRONMENT ===
+const room = new THREE.Group();
+scene.add(room);
 
-const discGeo = new THREE.CylinderGeometry(2.6, 2.9, 0.35, 48);
-const discMat = new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.55, roughness: 0.25 });
-const disc = new THREE.Mesh(discGeo, discMat);
-disc.position.y = -0.18;
-disc.receiveShadow = true;
-stageGroup.add(disc);
-
-const ringGeo = new THREE.TorusGeometry(2.68, 0.055, 16, 64);
-const ringMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.8, roughness: 0.2 });
-const ring = new THREE.Mesh(ringGeo, ringMat);
-ring.rotation.x = Math.PI / 2;
-ring.position.y = 0.02;
-stageGroup.add(ring);
-
-// Background glowing particles
-const particleCount = 140;
-const pPositions = new Float32Array(particleCount * 3);
-for (let i = 0; i < particleCount; i++) {
-  pPositions[i * 3] = (Math.random() - 0.5) * 18;
-  pPositions[i * 3 + 1] = Math.random() * 10 - 1;
-  pPositions[i * 3 + 2] = (Math.random() - 0.5) * 14 - 3;
-}
-const pGeo = new THREE.BufferGeometry();
-pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
-const pMat = new THREE.PointsMaterial({ color: '#7dd3fc', size: 0.09, transparent: true, opacity: 0.72 });
-const particles = new THREE.Points(pGeo, pMat);
-scene.add(particles);
-
-// Consistent stylized 3D presenter character
-const actor = new THREE.Group();
-scene.add(actor);
-
-const skinMat = new THREE.MeshStandardMaterial({ color: '#f3c6a5', roughness: 0.45, metalness: 0.05 });
-const outfitMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.42, metalness: 0.15 });
-const darkMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35, metalness: 0.2 });
-const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.15 });
-const mouthMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.5 });
-
-// Torso (rounded capsule)
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 0.82, 12, 24), outfitMat);
-torso.position.y = 1.15;
-torso.castShadow = true;
-actor.add(torso);
-
-// Collar accent
-const collar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 12, 32), ringMat);
-collar.rotation.x = Math.PI / 2;
-collar.position.y = 1.72;
-actor.add(collar);
-
-// Legs
-const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.45, 8, 16), darkMat);
-leftLeg.position.set(-0.22, 0.42, 0);
-actor.add(leftLeg);
-const rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.45, 8, 16), darkMat);
-rightLeg.position.set(0.22, 0.42, 0);
-actor.add(rightLeg);
-
-// Arms
-const leftArmPivot = new THREE.Group();
-leftArmPivot.position.set(-0.66, 1.52, 0);
-const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.58, 8, 16), outfitMat);
-leftArm.position.y = -0.32;
-leftArmPivot.add(leftArm);
-const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), skinMat);
-leftHand.position.y = -0.68;
-leftArmPivot.add(leftHand);
-actor.add(leftArmPivot);
-
-const rightArmPivot = new THREE.Group();
-rightArmPivot.position.set(0.66, 1.52, 0);
-const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.58, 8, 16), outfitMat);
-rightArm.position.y = -0.32;
-rightArmPivot.add(rightArm);
-const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), skinMat);
-rightHand.position.y = -0.68;
-rightArmPivot.add(rightHand);
-actor.add(rightArmPivot);
-
-// Head group
-const headGroup = new THREE.Group();
-headGroup.position.set(0, 2.25, 0);
-actor.add(headGroup);
-
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.56, 32, 32), skinMat);
-head.scale.set(1, 1.06, 0.96);
-head.castShadow = true;
-headGroup.add(head);
-
-// Stylized hair cap
-const hair = new THREE.Mesh(
-  new THREE.SphereGeometry(0.585, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.58),
-  darkMat
+// Wood-tone floor
+const floor = new THREE.Mesh(
+  new THREE.CylinderGeometry(9, 9, 0.3, 48),
+  new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55, metalness: 0.12 })
 );
-hair.position.set(0, 0.08, -0.04);
-headGroup.add(hair);
+floor.position.y = -0.15;
+floor.receiveShadow = true;
+room.add(floor);
 
-// Eyes
-const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), eyeWhiteMat);
-leftEye.position.set(-0.2, 0.08, 0.48);
-headGroup.add(leftEye);
-const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), darkMat);
-leftPupil.position.set(-0.2, 0.08, 0.55);
-headGroup.add(leftPupil);
+// Rug under the characters
+const rug = new THREE.Mesh(
+  new THREE.CylinderGeometry(3.2, 3.2, 0.04, 48),
+  new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.85 })
+);
+rug.position.y = 0.02;
+rug.receiveShadow = true;
+room.add(rug);
 
-const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), eyeWhiteMat);
-rightEye.position.set(0.2, 0.08, 0.48);
-headGroup.add(rightEye);
-const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), darkMat);
-rightPupil.position.set(0.2, 0.08, 0.55);
-headGroup.add(rightPupil);
+// Back wall with glowing city window
+const backWall = new THREE.Mesh(
+  new THREE.BoxGeometry(12, 7, 0.3),
+  new THREE.MeshStandardMaterial({ color: '#172036', roughness: 0.8 })
+);
+backWall.position.set(0, 3.3, -3.4);
+backWall.receiveShadow = true;
+room.add(backWall);
 
-// Animated mouth
-const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), mouthMat);
-mouth.scale.set(1.3, 0.35, 0.5);
-mouth.position.set(0, -0.18, 0.5);
-headGroup.add(mouth);
+// Window frame + glowing twilight sky + city silhouette
+const winSky = new THREE.Mesh(
+  new THREE.PlaneGeometry(5.6, 3.4),
+  new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.65, roughness: 0.3 })
+);
+winSky.position.set(0, 3.3, -3.22);
+room.add(winSky);
 
-// Dynamic 3D Prop Container (positioned behind/beside character)
-const propRoot = new THREE.Group();
-propRoot.position.set(0, 3.55, -1.0);
-scene.add(propRoot);
-
-const propMeshes = {};
-function buildProps() {
-  // 1. Globe
-  const globe = new THREE.Group();
-  const sphere = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.85, 2),
-    new THREE.MeshStandardMaterial({ color: '#0284c7', metalness: 0.4, roughness: 0.3, wireframe: true })
+for (let i = 0; i < 9; i++) {
+  const bh = 0.7 + ((i * 37) % 14) * 0.14;
+  const bldg = new THREE.Mesh(
+    new THREE.BoxGeometry(0.45, bh, 0.1),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.6 })
   );
-  const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.66, 24, 24),
-    new THREE.MeshStandardMaterial({ color: '#0369a1', emissive: '#0284c7', emissiveIntensity: 0.6, roughness: 0.4 })
-  );
-  const orbit = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.035, 12, 48), ringMat);
-  orbit.rotation.x = 1.1;
-  globe.add(sphere, core, orbit);
-  propMeshes.globe = globe;
+  bldg.position.set(-2.2 + i * 0.55, 1.6 + bh / 2, -3.18);
+  room.add(bldg);
+}
 
-  // 2. Rocket
-  const rocket = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 12, 24), new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.5, roughness: 0.25 }));
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.33, 0.55, 24), new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.3 }));
-  nose.position.y = 0.85;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 16), new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f97316', emissiveIntensity: 2.0 }));
-  flame.rotation.x = Math.PI;
-  flame.position.y = -0.82;
-  rocket.add(body, nose, flame);
-  rocket.rotation.z = -0.35;
-  propMeshes.rocket = rocket;
+// Desk in center-back between characters
+const deskTop = new THREE.Mesh(
+  new THREE.BoxGeometry(3.4, 0.12, 1.25),
+  new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.45, metalness: 0.08 })
+);
+deskTop.position.set(0, 1.05, -0.35);
+deskTop.castShadow = true;
+deskTop.receiveShadow = true;
+room.add(deskTop);
 
-  // 3. Chart
-  const chart = new THREE.Group();
-  const heights = [0.55, 0.95, 1.35, 1.75];
-  heights.forEach((h, idx) => {
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, h, 0.32),
-      new THREE.MeshStandardMaterial({ color: idx === 3 ? '#22c55e' : '#38bdf8', emissive: idx === 3 ? '#16a34a' : '#0284c7', emissiveIntensity: 0.6, roughness: 0.25 })
+for (const lx of [-1.5, 1.5]) {
+  for (const lz of [-0.85, 0.15]) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 1.05, 12),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.6, roughness: 0.3 })
     );
-    bar.position.set((idx - 1.5) * 0.46, h / 2 - 0.7, 0);
-    chart.add(bar);
-  });
-  propMeshes.chart = chart;
+    leg.position.set(lx, 0.52, lz);
+    room.add(leg);
+  }
+}
 
-  // 4. Spark / Crystal
-  const spark = new THREE.Group();
-  const gem = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.85, 0),
-    new THREE.MeshStandardMaterial({ color: '#a855f7', emissive: '#9333ea', emissiveIntensity: 1.1, metalness: 0.7, roughness: 0.15 })
+// Laptop & coffee cup on desk
+const laptopBase = new THREE.Mesh(
+  new THREE.BoxGeometry(0.72, 0.04, 0.48),
+  new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.7, roughness: 0.25 })
+);
+laptopBase.position.set(-0.55, 1.13, -0.3);
+room.add(laptopBase);
+const laptopScreen = new THREE.Mesh(
+  new THREE.BoxGeometry(0.72, 0.48, 0.03),
+  new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.9 })
+);
+laptopScreen.position.set(-0.55, 1.36, -0.52);
+laptopScreen.rotation.x = -0.18;
+room.add(laptopScreen);
+
+const mug = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.11, 0.095, 0.22, 18),
+  new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.35 })
+);
+mug.position.set(0.65, 1.22, -0.2);
+room.add(mug);
+
+// Potted plant on right
+const pot = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.32, 0.24, 0.48, 16),
+  new THREE.MeshStandardMaterial({ color: '#c2410c', roughness: 0.7 })
+);
+pot.position.set(2.4, 0.24, -1.8);
+room.add(pot);
+const foliage = new THREE.Mesh(
+  new THREE.DodecahedronGeometry(0.55, 1),
+  new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.7 })
+);
+foliage.position.set(2.4, 0.9, -1.8);
+room.add(foliage);
+
+// === EXPRESSIVE 3D CARTOON CHARACTER FACTORY ===
+function createCharacter({ gender, outfitHex, accentHex, hairHex, skinHex, xPos, facingY }) {
+  const root = new THREE.Group();
+  root.position.set(xPos, 0, 0.35);
+  root.rotation.y = facingY;
+  scene.add(root);
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.45 });
+  const outfitMat = new THREE.MeshStandardMaterial({ color: outfitHex, roughness: 0.42, metalness: 0.1 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.35, roughness: 0.3 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.55 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.15 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.1 });
+  const mouthMat = new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.4 });
+  const cheekMat = new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.6, transparent: true, opacity: gender === 'female' ? 0.55 : 0.18 });
+
+  // Torso
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.68, 12, 24), outfitMat);
+  torso.position.y = 1.08;
+  torso.castShadow = true;
+  bodyGroup.add(torso);
+
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 12, 24), accentMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 1.56;
+  bodyGroup.add(collar);
+
+  // Legs
+  for (const sx of [-0.18, 0.18]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.42, 8, 16), pantsMat);
+    leg.position.set(sx, 0.38, 0);
+    leg.castShadow = true;
+    root.add(leg);
+  }
+
+  // Articulated Arms
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.54, 1.4, 0);
+  const lMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.48, 8, 16), outfitMat);
+  lMesh.position.y = -0.26;
+  leftArm.add(lMesh);
+  const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), skinMat);
+  lHand.position.y = -0.56;
+  leftArm.add(lHand);
+  bodyGroup.add(leftArm);
+
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.54, 1.4, 0);
+  const rMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.48, 8, 16), outfitMat);
+  rMesh.position.y = -0.26;
+  rightArm.add(rMesh);
+  const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), skinMat);
+  rHand.position.y = -0.56;
+  rightArm.add(rHand);
+  bodyGroup.add(rightArm);
+
+  // Expressive Head
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.02, 0);
+  bodyGroup.add(headGroup);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), skinMat);
+  head.scale.set(1, 1.05, 0.96);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Hair (distinct male vs female silhouette)
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.505, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
   );
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.04, 12, 48), ringMat);
-  halo.rotation.x = Math.PI / 3;
-  spark.add(gem, halo);
-  propMeshes.spark = spark;
+  hairCap.position.set(0, 0.06, -0.04);
+  headGroup.add(hairCap);
 
-  // 5. Clock
-  const clock = new THREE.Group();
-  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.09, 16, 48), ringMat);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.76, 32), new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3 }));
-  const hand1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.04), new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#ffffff', emissiveIntensity: 0.8 }));
-  hand1.position.set(0, 0.2, 0.04);
-  const hand2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.06, 0.04), new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 1.0 }));
-  hand2.position.set(0.16, 0, 0.05);
-  clock.add(bezel, face, hand1, hand2);
-  propMeshes.clock = clock;
+  if (gender === 'female') {
+    // Ponytail / side hair volume
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 20), hairMat);
+    bun.position.set(0, 0.12, -0.48);
+    headGroup.add(bun);
+    for (const sx of [-0.42, 0.42]) {
+      const side = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.34, 8, 12), hairMat);
+      side.position.set(sx, -0.08, -0.05);
+      headGroup.add(side);
+    }
+  } else {
+    // Stylish front quiff
+    const quiff = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.24), hairMat);
+    quiff.position.set(0, 0.42, 0.24);
+    quiff.rotation.x = -0.28;
+    headGroup.add(quiff);
+  }
 
-  // 6. Trophy
-  const trophy = new THREE.Group();
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 0.85, 24), new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.6, metalness: 0.85, roughness: 0.2 }));
-  cup.position.y = 0.25;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.28, 24), darkMat);
-  base.position.y = -0.42;
-  trophy.add(cup, base);
-  propMeshes.trophy = trophy;
+  // Eyes + Eyebrows + Cheeks
+  const leftEye = new THREE.Group();
+  leftEye.position.set(-0.17, 0.07, 0.42);
+  leftEye.add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), eyeWhiteMat));
+  const lPupil = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), pupilMat);
+  lPupil.position.z = 0.055;
+  leftEye.add(lPupil);
+  headGroup.add(leftEye);
 
-  Object.values(propMeshes).forEach((m) => {
-    m.visible = false;
-    propRoot.add(m);
+  const rightEye = new THREE.Group();
+  rightEye.position.set(0.17, 0.07, 0.42);
+  rightEye.add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), eyeWhiteMat));
+  const rPupil = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), pupilMat);
+  rPupil.position.z = 0.055;
+  rightEye.add(rPupil);
+  headGroup.add(rightEye);
+
+  const leftBrow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.04), hairMat);
+  leftBrow.position.set(-0.17, 0.21, 0.44);
+  headGroup.add(leftBrow);
+
+  const rightBrow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.04), hairMat);
+  rightBrow.position.set(0.17, 0.21, 0.44);
+  headGroup.add(rightBrow);
+
+  for (const sx of [-0.26, 0.26]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), cheekMat);
+    cheek.scale.set(1.2, 0.7, 0.3);
+    cheek.position.set(sx, -0.05, 0.42);
+    headGroup.add(cheek);
+  }
+
+  // Mouth
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), mouthMat);
+  mouth.scale.set(1.25, 0.3, 0.45);
+  mouth.position.set(0, -0.16, 0.44);
+  headGroup.add(mouth);
+
+  return { root, bodyGroup, headGroup, leftArm, rightArm, leftEye, rightEye, leftBrow, rightBrow, mouth, baseFacingY: facingY };
+}
+
+// Character A (Cowok - Galih/Bima style, left side, facing slightly right toward B)
+const charA = createCharacter({
+  gender: 'male',
+  outfitHex: '#2563eb',
+  accentHex: '#38bdf8',
+  hairHex: '#111827',
+  skinHex: '#f1c29b',
+  xPos: -1.18,
+  facingY: 0.46,
+});
+
+// Character B (Cewek - Alya/Hana style, right side, facing slightly left toward A)
+const charB = createCharacter({
+  gender: 'female',
+  outfitHex: '#db2777',
+  accentHex: '#f472b6',
+  hairHex: '#291a16',
+  skinHex: '#f7d2b5',
+  xPos: 1.18,
+  facingY: -0.46,
+});
+
+// === FLOATING INTERACTIVE STORY PROPS (between the two characters) ===
+const propStage = new THREE.Group();
+propStage.position.set(0, 2.25, 0.1);
+scene.add(propStage);
+
+const props = {};
+{
+  // Chaos / Paper stack exploding
+  const chaos = new THREE.Group();
+  for (let i = 0; i < 8; i++) {
+    const paper = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.02, 0.5),
+      new THREE.MeshStandardMaterial({ color: i % 2 ? '#f8fafc' : '#fef08a', roughness: 0.5 })
+    );
+    paper.position.set(Math.cos(i * 1.1) * 0.45, (i - 3.5) * 0.14, Math.sin(i * 1.3) * 0.35);
+    paper.rotation.set(i * 0.4, i * 0.6, i * 0.3);
+    chaos.add(paper);
+  }
+  props.chaos = chaos;
+
+  // Hologram / AI Spark network
+  const ai = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.45, 0),
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.15 })
+  );
+  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.03, 12, 48), new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 1.5 }));
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.03, 12, 48), new THREE.MeshStandardMaterial({ color: '#f472b6', emissive: '#ec4899', emissiveIntensity: 1.5 }));
+  ring1.rotation.x = Math.PI / 3;
+  ring2.rotation.y = Math.PI / 3;
+  ai.add(core, ring1, ring2);
+  props.ai = ai;
+
+  // Rocket / Speed Boost
+  const rocket = new THREE.Group();
+  const rBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.55, 10, 20), new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.4, roughness: 0.25 }));
+  const rNose = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.38, 20), new THREE.MeshStandardMaterial({ color: '#ef4444' }));
+  rNose.position.y = 0.54;
+  const rFlame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 14), new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f97316', emissiveIntensity: 2.2 }));
+  rFlame.rotation.x = Math.PI;
+  rFlame.position.y = -0.55;
+  rocket.add(rBody, rNose, rFlame);
+  rocket.rotation.z = -0.35;
+  props.rocket = rocket;
+
+  // Rising Growth Chart + Coins
+  const growth = new THREE.Group();
+  [0.35, 0.65, 1.0, 1.35].forEach((h, i) => {
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, h, 0.22),
+      new THREE.MeshStandardMaterial({ color: i === 3 ? '#22c55e' : '#38bdf8', emissive: i === 3 ? '#16a34a' : '#0284c7', emissiveIntensity: 0.7 })
+    );
+    bar.position.set((i - 1.5) * 0.32, h / 2 - 0.55, 0);
+    growth.add(bar);
+  });
+  props.growth = growth;
+
+  // Lightbulb / Idea
+  const idea = new THREE.Group();
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.38, 24, 24),
+    new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#facc15', emissiveIntensity: 1.8, roughness: 0.15 })
+  );
+  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.22, 16), new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.8 }));
+  screw.position.y = -0.42;
+  idea.add(bulb, screw);
+  props.idea = idea;
+
+  Object.values(props).forEach((p) => {
+    p.visible = false;
+    propStage.add(p);
   });
 }
-buildProps();
 
-// 2D Compositing Canvas (WebGL + Viral Kinetic Captions + Top Badge)
+function animateCharacter(ch, { isSpeaking, emotion, globalTime, voiceEnergy, lookAtPartner }) {
+  // Breathing & lively idle bounce
+  ch.bodyGroup.position.y = Math.sin(globalTime * (isSpeaking ? 4.2 : 2.1)) * (isSpeaking ? 0.045 : 0.02);
+
+  // Turn toward partner or slightly toward camera when talking
+  const targetYaw = lookAtPartner ? ch.baseFacingY * 1.15 : ch.baseFacingY * 0.55;
+  ch.root.rotation.y = targetYaw;
+
+  // Head motion
+  if (isSpeaking) {
+    ch.headGroup.rotation.x = Math.sin(globalTime * 6.0) * 0.08;
+    ch.headGroup.rotation.y = Math.sin(globalTime * 2.4) * 0.12;
+    ch.headGroup.rotation.z = Math.cos(globalTime * 3.0) * 0.06;
+  } else {
+    // Listener nods reactively!
+    ch.headGroup.rotation.x = Math.sin(globalTime * 3.2) * 0.09;
+    ch.headGroup.rotation.y = 0;
+    ch.headGroup.rotation.z = Math.sin(globalTime * 1.4) * 0.04;
+  }
+
+  // Blinking
+  const blink = (globalTime + (ch === charA ? 0 : 1.7)) % 3.2;
+  const eyeY = blink > 3.06 ? 0.1 : emotion === 'shock' ? 1.28 : 1.0;
+  ch.leftEye.scale.y = eyeY;
+  ch.rightEye.scale.y = eyeY;
+
+  // Eyebrow emotions
+  if (emotion === 'shock') {
+    ch.leftBrow.position.y = 0.27;
+    ch.rightBrow.position.y = 0.27;
+    ch.leftBrow.rotation.z = 0.22;
+    ch.rightBrow.rotation.z = -0.22;
+  } else if (emotion === 'stress' || emotion === 'angry') {
+    ch.leftBrow.position.y = 0.19;
+    ch.rightBrow.position.y = 0.19;
+    ch.leftBrow.rotation.z = -0.28;
+    ch.rightBrow.rotation.z = 0.28;
+  } else if (emotion === 'excited' || emotion === 'happy') {
+    ch.leftBrow.position.y = 0.24;
+    ch.rightBrow.position.y = 0.24;
+    ch.leftBrow.rotation.z = 0.12;
+    ch.rightBrow.rotation.z = -0.12;
+  } else {
+    ch.leftBrow.position.y = 0.21;
+    ch.rightBrow.position.y = 0.21;
+    ch.leftBrow.rotation.z = 0;
+    ch.rightBrow.rotation.z = 0;
+  }
+
+  // Lip-sync mouth
+  const open = isSpeaking ? 0.25 + voiceEnergy * 1.05 : emotion === 'shock' ? 0.85 : 0.22;
+  ch.mouth.scale.set(emotion === 'shock' ? 0.85 : 1.25, open, 0.45);
+
+  // Expressive Arm Gestures
+  if (emotion === 'shock' || emotion === 'excited') {
+    ch.leftArm.rotation.z = 2.1 + Math.sin(globalTime * 8) * 0.18;
+    ch.rightArm.rotation.z = -2.1 - Math.sin(globalTime * 8) * 0.18;
+    ch.leftArm.rotation.x = -0.3;
+    ch.rightArm.rotation.x = -0.3;
+  } else if (emotion === 'stress') {
+    ch.leftArm.rotation.z = 1.6;
+    ch.rightArm.rotation.z = -1.6;
+    ch.leftArm.rotation.x = -0.9;
+    ch.rightArm.rotation.x = -0.9;
+  } else if (isSpeaking) {
+    ch.leftArm.rotation.z = 0.35 + Math.sin(globalTime * 5.2) * 0.25;
+    ch.leftArm.rotation.x = -0.55 + Math.cos(globalTime * 4.5) * 0.35;
+    ch.rightArm.rotation.z = -0.35 - Math.cos(globalTime * 4.8) * 0.25;
+    ch.rightArm.rotation.x = -0.65 + Math.sin(globalTime * 5.0) * 0.35;
+  } else {
+    ch.leftArm.rotation.z = 0.14;
+    ch.leftArm.rotation.x = -0.1;
+    ch.rightArm.rotation.z = -0.14;
+    ch.rightArm.rotation.x = -0.1;
+  }
+}
+
+// 2D Compositing canvas for sharp viral captions & speaker tag
 const comp = document.createElement('canvas');
 comp.width = W;
 comp.height = H;
 const ctx = comp.getContext('2d');
 
-function drawRoundedRect(x, y, w, h, r) {
+function roundRect(x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -270,173 +478,151 @@ function drawRoundedRect(x, y, w, h, r) {
   ctx.closePath();
 }
 
-window.configureActorStyle = ({ voice = 'male', accentColor = '#38bdf8' }) => {
-  const accent = new THREE.Color(accentColor);
-  ringMat.color.copy(accent);
-  ringMat.emissive.copy(accent);
-  rimLight.color.copy(accent);
-  outfitMat.color.set(voice === 'female' ? '#db2777' : '#2563eb');
-};
-
-window.renderVideoFrame = ({
+window.renderDialogueFrame = ({
   globalTime,
   sceneProgress,
-  visualType = 'spark',
-  cameraMove = 'orbit',
+  speaker = 'male',
+  speakerName = 'Galih',
+  emotionA = 'neutral',
+  emotionB = 'neutral',
+  propType = 'none',
+  shot = 'two-shot',
   voiceEnergy = 0.5,
-  badge = '',
   words = [],
-  activeWordIndex = -1,
-  titleHook = '',
-  accentColor = '#38bdf8',
+  activeWordIndex = 0,
+  hookTitle = '',
 }) => {
-  // Update accent color smoothly
-  ringMat.color.set(accentColor);
-  ringMat.emissive.set(accentColor);
-  rimLight.color.set(accentColor);
+  const speakingA = speaker === 'male';
+  const speakingB = speaker === 'female';
 
-  // Switch active 3D prop
-  const key = propMeshes[visualType] ? visualType : 'spark';
-  for (const [k, mesh] of Object.entries(propMeshes)) {
-    mesh.visible = k === key;
+  animateCharacter(charA, {
+    isSpeaking: speakingA,
+    emotion: emotionA,
+    globalTime,
+    voiceEnergy,
+    lookAtPartner: shot !== 'closeup-a',
+  });
+  animateCharacter(charB, {
+    isSpeaking: speakingB,
+    emotion: emotionB,
+    globalTime,
+    voiceEnergy,
+    lookAtPartner: shot !== 'closeup-b',
+  });
+
+  // Update interactive 3D prop between characters
+  for (const [k, mesh] of Object.entries(props)) {
+    mesh.visible = k === propType;
   }
-  const activeProp = propMeshes[key];
-  activeProp.rotation.y = globalTime * 1.15;
-  activeProp.position.y = Math.sin(globalTime * 2.4) * 0.18;
-  const pop = Math.min(1, sceneProgress * 5.5);
-  const scale = 0.75 + 0.3 * Math.sin(pop * Math.PI * 0.5);
-  activeProp.scale.setScalar(scale);
+  if (props[propType]) {
+    const p = props[propType];
+    const pop = Math.min(1, sceneProgress * 6);
+    p.scale.setScalar(0.15 + 0.85 * Math.sin(pop * Math.PI * 0.5));
+    p.rotation.y = globalTime * 1.6;
+    p.position.y = Math.sin(globalTime * 3.2) * 0.14;
+  }
 
-  // Character natural animation (breathing, head bob, blinking, talking gestures)
-  actor.position.y = Math.sin(globalTime * 2.2) * 0.04;
-  headGroup.rotation.y = Math.sin(globalTime * 1.4) * 0.16;
-  headGroup.rotation.x = Math.sin(globalTime * 2.6) * 0.06;
-  headGroup.rotation.z = Math.cos(globalTime * 1.1) * 0.04;
-
-  // Blink every ~3.4s
-  const blinkCycle = globalTime % 3.4;
-  const eyeScaleY = blinkCycle > 3.25 ? 0.12 : 1.0;
-  leftEye.scale.y = eyeScaleY;
-  rightEye.scale.y = eyeScaleY;
-  leftPupil.scale.y = eyeScaleY;
-  rightPupil.scale.y = eyeScaleY;
-
-  // Mouth synced to voice energy
-  const mouthOpen = 0.28 + Math.max(0, Math.min(1, voiceEnergy)) * 0.95;
-  mouth.scale.set(1.25, mouthOpen, 0.5);
-
-  // Expressive talking arm gestures
-  leftArmPivot.rotation.z = 0.22 + Math.sin(globalTime * 3.1) * 0.16 * (0.4 + voiceEnergy);
-  leftArmPivot.rotation.x = -0.35 + Math.cos(globalTime * 2.5) * 0.22 * (0.4 + voiceEnergy);
-  rightArmPivot.rotation.z = -0.22 - Math.cos(globalTime * 2.8) * 0.18 * (0.4 + voiceEnergy);
-  rightArmPivot.rotation.x = -0.45 + Math.sin(globalTime * 3.4) * 0.25 * (0.4 + voiceEnergy);
-
-  // Particle drift
-  particles.rotation.y = globalTime * 0.08;
-
-  // Cinematic camera moves
-  if (cameraMove === 'zoom-in') {
-    camera.position.set(Math.sin(sceneProgress * 1.2) * 0.5, 2.25, 7.6 - sceneProgress * 1.5);
-  } else if (cameraMove === 'hero-low') {
-    camera.position.set(Math.sin(globalTime * 0.6) * 0.9, 1.35 + sceneProgress * 0.4, 6.8);
-  } else if (cameraMove === 'pan-right') {
-    camera.position.set(-1.1 + sceneProgress * 2.2, 2.3, 7.2);
-  } else if (cameraMove === 'dramatic-push') {
-    camera.position.set(Math.cos(globalTime * 0.7) * 0.7, 2.5 - sceneProgress * 0.35, 7.9 - sceneProgress * 1.7);
+  // Cinematic Shot-Reverse-Shot Camera Choreography
+  const ease = sceneProgress;
+  if (shot === 'closeup-a') {
+    camera.position.set(-1.35 + ease * 0.25, 2.08, 3.55 - ease * 0.35);
+    camera.lookAt(-1.05, 1.92, 0.35);
+  } else if (shot === 'closeup-b') {
+    camera.position.set(1.35 - ease * 0.25, 2.08, 3.55 - ease * 0.35);
+    camera.lookAt(1.05, 1.92, 0.35);
+  } else if (shot === 'prop-zoom') {
+    camera.position.set(Math.sin(ease * 1.4) * 0.5, 2.35, 4.1 - ease * 0.7);
+    camera.lookAt(0, 2.1, 0.1);
+  } else if (shot === 'reaction-punch') {
+    const tx = speakingA ? 1.15 : -1.15;
+    camera.position.set(tx * 1.1, 2.1, 3.1 - ease * 0.45);
+    camera.lookAt(tx, 1.98, 0.35);
   } else {
-    // orbit
-    const angle = Math.sin(globalTime * 0.55) * 0.38;
-    camera.position.set(Math.sin(angle) * 7.3, 2.25 + Math.sin(globalTime * 0.8) * 0.15, Math.cos(angle) * 7.3);
+    // Dynamic two-shot establishing both characters interacting
+    camera.position.set(Math.sin(globalTime * 0.5) * 0.55, 2.25, 6.2 - ease * 0.45);
+    camera.lookAt(0, 1.65, 0.2);
   }
-  camera.lookAt(0, 1.85, 0);
 
   renderer.render(scene, camera);
 
-  // Composite WebGL frame + UI overlays
+  // Composite to 2D canvas
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(renderer.domElement, 0, 0, W, H);
 
-  // Subtle top & bottom vignette for text readability
-  const topGrad = ctx.createLinearGradient(0, 0, 0, 220);
-  topGrad.addColorStop(0, 'rgba(6, 10, 22, 0.78)');
-  topGrad.addColorStop(1, 'rgba(6, 10, 22, 0)');
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, W, 220);
-
-  const botGrad = ctx.createLinearGradient(0, H - 460, 0, H);
-  botGrad.addColorStop(0, 'rgba(6, 10, 22, 0)');
-  botGrad.addColorStop(1, 'rgba(6, 10, 22, 0.88)');
+  // Subtle bottom gradient for captions
+  const botGrad = ctx.createLinearGradient(0, H - 430, 0, H);
+  botGrad.addColorStop(0, 'rgba(9, 13, 26, 0)');
+  botGrad.addColorStop(1, 'rgba(9, 13, 26, 0.86)');
   ctx.fillStyle = botGrad;
-  ctx.fillRect(0, H - 460, W, 460);
+  ctx.fillRect(0, H - 430, W, 430);
 
-  // Top topic badge
-  if (badge) {
-    ctx.font = '700 24px sans-serif';
-    const textW = Math.min(580, ctx.measureText(badge.toUpperCase()).width);
-    const pillW = textW + 44;
-    const pillX = (W - pillW) / 2;
-    drawRoundedRect(pillX, 74, pillW, 48, 24);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+  // Opening hook banner (first 2.2s)
+  if (hookTitle && globalTime < 2.2) {
+    ctx.font = '900 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const boxW = Math.min(W - 64, ctx.measureText(hookTitle).width + 52);
+    roundRect((W - boxW) / 2, 86, boxW, 64, 18);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.96)';
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = accentColor;
-    ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(badge.toUpperCase(), W / 2, 98, 560);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(hookTitle, W / 2, 118, W - 96);
   }
 
-  // Opening title hook (first 2.4s)
-  if (titleHook && globalTime < 2.4) {
-    ctx.font = '800 34px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-    ctx.lineWidth = 7;
-    ctx.strokeText(titleHook, W / 2, 168, W - 80);
-    ctx.fillText(titleHook, W / 2, 168, W - 80);
-  }
+  // Speaker badge pill (colored by character!)
+  const badgeColor = speaker === 'female' ? '#ec4899' : '#3b82f6';
+  ctx.font = '800 24px sans-serif';
+  const nameLabel = speakerName.toUpperCase();
+  const bw = ctx.measureText(nameLabel).width + 38;
+  roundRect((W - bw) / 2, 855, bw, 40, 20);
+  ctx.fillStyle = badgeColor;
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(nameLabel, W / 2, 875);
 
-  // Viral kinetic captions (4-word chunks with active yellow highlight)
+  // Viral Bounce Kinetic Captions (3-4 word chunks synced to exact word timing)
   if (Array.isArray(words) && words.length > 0) {
-    const chunkSize = 4;
+    const chunkSize = 3;
     const safeIdx = Math.max(0, Math.min(words.length - 1, activeWordIndex));
-    const chunkStart = Math.floor(safeIdx / chunkSize) * chunkSize;
-    const chunk = words.slice(chunkStart, chunkStart + chunkSize);
-    const localActive = safeIdx - chunkStart;
+    const startIdx = Math.floor(safeIdx / chunkSize) * chunkSize;
+    const chunk = words.slice(startIdx, startIdx + chunkSize);
+    const localActive = safeIdx - startIdx;
 
-    ctx.font = '900 44px sans-serif';
+    ctx.font = '900 48px sans-serif';
     ctx.textBaseline = 'middle';
-    const spaceW = 14;
+    const spaceW = 16;
     const widths = chunk.map((w) => ctx.measureText(w).width);
     const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * (chunk.length - 1);
-    const scaleDown = totalW > W - 96 ? (W - 96) / totalW : 1;
+    const scaleDown = totalW > W - 88 ? (W - 88) / totalW : 1;
 
     ctx.save();
-    ctx.translate(W / 2, 955);
+    ctx.translate(W / 2, 960);
     ctx.scale(scaleDown, scaleDown);
 
-    const boxW = totalW + 46;
-    drawRoundedRect(-boxW / 2, -42, boxW, 84, 22);
-    ctx.fillStyle = 'rgba(9, 13, 26, 0.78)';
-    ctx.fill();
-
-    let cursorX = -totalW / 2;
+    let cx = -totalW / 2;
     ctx.textAlign = 'left';
-    chunk.forEach((word, idx) => {
-      const isActive = idx === localActive;
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = 'rgba(0,0,0,0.92)';
-      ctx.strokeText(word, cursorX, 2);
-      ctx.fillStyle = isActive ? '#fde047' : '#ffffff';
-      ctx.fillText(word, cursorX, 2);
-      cursorX += widths[idx] + spaceW;
+    chunk.forEach((word, i) => {
+      const active = i === localActive;
+      ctx.save();
+      if (active) {
+        ctx.translate(cx + widths[i] / 2, 0);
+        ctx.scale(1.12, 1.12);
+        ctx.translate(-(cx + widths[i] / 2), 0);
+      }
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = 'rgba(0,0,0,0.95)';
+      ctx.strokeText(word, cx, 0);
+      ctx.fillStyle = active ? '#fde047' : '#ffffff';
+      ctx.fillText(word, cx, 0);
+      ctx.restore();
+      cx += widths[i] + spaceW;
     });
     ctx.restore();
   }
 
-  return comp.toDataURL('image/jpeg', 0.88).split(',')[1];
+  return comp.toDataURL('image/jpeg', 0.89).split(',')[1];
 };
 </script>
 </body>

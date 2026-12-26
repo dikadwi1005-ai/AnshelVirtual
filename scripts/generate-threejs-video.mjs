@@ -6,33 +6,34 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { createCloudStore } from '../server/cloud-store.ts';
 import { callGemini } from '../server/native-automation.ts';
 import { configuredOfficeBots, sendOfficeBotMessage } from '../server/telegram-office.ts';
 
 const execFileAsync = promisify(execFile);
 const env = process.env;
-const topic = (process.argv[2] || env.VIDEO_TOPIC || 'Fakta seru kerja bareng tim AI di kantor virtual').trim();
-const requestedVoice = (env.VIDEO_VOICE || 'male').toLowerCase() === 'female' ? 'female' : 'male';
+const topic = (process.argv[2] || env.VIDEO_TOPIC || 'Kenapa kerja pakai tim AI jauh lebih cepat dari kerja sendirian').trim();
 const outDir = resolve('dist-video');
 const FPS = 24;
 
 await mkdir(outDir, { recursive: true });
 
-async function generateStoryboard(videoTopic) {
+async function generateDialogueStoryboard(videoTopic) {
   const prompt = [
-    'Kamu adalah Galih (Produser Video 3D Three.js) dan Hana (Strategis Sosmed) di Anshel Virtual Tech.',
-    `Buatkan naskah video animasi 3D vertikal (9:16) bergaya viral TikTok/Reels/Shorts tentang topik: "${videoTopic}".`,
+    'Kamu adalah penulis naskah YouTube Shorts / TikTok animasi 3D kartun Indonesia yang SANGAT VIRAL (gaya dialog 2 karakter lucu, cepat, ekspresif, dan interaktif).',
+    `Topik video: "${videoTopic}".`,
+    '',
+    'KARAKTER (wajib saling menyahut & bereaksi, BUKAN monolog):',
+    '- speaker="male" (Galih, cowok santai, ekspresif, suka penasaran/kaget, gaya bicara cowok Indonesia: "Eh seriusan?", "Lah kok bisa?", "Gokil sih!").',
+    '- speaker="female" (Alya, cewek cerdas, ceria, cepat tanggap, suka jelasin pakai gaya santai: "Iya dong!", "Nih liat nih!", "Nah itu bedanya!").',
     '',
     'ATURAN KETAT:',
-    '1. Bahasa Indonesia sehari-hari yang SUPER NATURAL untuk dibacakan voice-over (bukan bahasa buku/formal, enak didengar saat didubbing).',
-    '2. Tepat 4 scene berurutan: Scene 1 = Hook kuat 3 detik pertama; Scene 2-3 = Isi menarik & konkret; Scene 4 = Penutup + CTA singkat.',
-    '3. Setiap narration 10-20 kata saja agar total video pas 22-32 detik.',
-    '4. Pilih visualType dari daftar ini saja: "rocket", "globe", "chart", "spark", "clock", "trophy".',
-    '5. Pilih cameraMove dari daftar ini saja: "orbit", "zoom-in", "hero-low", "pan-right", "dramatic-push".',
-    '6. Pilih accentColor hex cerah yang cocok dengan mood topik (misal "#38bdf8", "#f472b6", "#22c55e", "#f59e0b", "#a855f7").',
-    '7. Balas HANYA JSON valid dengan struktur:',
-    '{"title":"Judul viral singkat maks 70 karakter","caption":"Caption sosmed 1-2 kalimat + 4 hashtag relevan","badge":"Label pendek 2-3 kata","accentColor":"#38bdf8","scenes":[{"narration":"...","visualType":"spark","cameraMove":"zoom-in"}]}',
+    '1. Buat TEPAT 6 beat dialog bergantian antara Galih ("male") dan Alya ("female") — mulai dari HOOK langsung di detik 0 (masalah/pertanyaan bikin penasaran), lalu reaksi kaget, lalu penjelasan/demonstrasi 3D, lalu hasil gokil, lalu penutup/CTA singkat.',
+    '2. Tiap kalimat WAJIB PENDEK & NATURAL seperti ngobrol beneran di tongkrongan/kantor (8-16 kata per beat) agar total video pas 22-30 detik dengan pacing cepat ala YouTube Shorts!',
+    '3. Pilih emotionA (emosi Galih) & emotionB (emosi Alya) dari: "neutral", "shock", "stress", "excited", "happy".',
+    '4. Pilih shot dari: "two-shot", "closeup-a", "closeup-b", "prop-zoom", "reaction-punch". Gunakan shot-reverse-shot yang bervariasi!',
+    '5. Pilih propType dari: "none", "chaos", "idea", "ai", "rocket", "growth".',
+    '6. Balas HANYA JSON valid:',
+    '{"title":"Judul viral singkat maks 65 karakter","caption":"Caption seru 1-2 kalimat + 4 hashtag","hookBanner":"HOOK 3-5 KATA","beats":[{"speaker":"male","line":"...","emotionA":"stress","emotionB":"neutral","shot":"closeup-a","propType":"chaos"}]}',
   ].join('\n');
 
   const res = await callGemini(
@@ -40,8 +41,8 @@ async function generateStoryboard(videoTopic) {
     {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.85,
-        maxOutputTokens: 1200,
+        temperature: 0.9,
+        maxOutputTokens: 1500,
         responseMimeType: 'application/json',
       },
     },
@@ -51,76 +52,162 @@ async function generateStoryboard(videoTopic) {
   if (res.ok && res.text) {
     try {
       const parsed = JSON.parse(res.text);
-      if (parsed?.title && Array.isArray(parsed.scenes) && parsed.scenes.length >= 2) {
+      if (parsed?.title && Array.isArray(parsed.beats) && parsed.beats.length >= 4) {
         return {
           title: String(parsed.title).trim().slice(0, 95),
           caption: String(parsed.caption || parsed.title).trim().slice(0, 600),
-          badge: String(parsed.badge || 'ANSHEL 3D').trim().slice(0, 26),
-          accentColor: /^#[0-9a-f]{6}$/i.test(parsed.accentColor || '') ? parsed.accentColor : '#38bdf8',
-          scenes: parsed.scenes.slice(0, 5).map((s) => ({
-            narration: String(s.narration || '').trim().slice(0, 220),
-            visualType: String(s.visualType || 'spark'),
-            cameraMove: String(s.cameraMove || 'orbit'),
+          hookBanner: String(parsed.hookBanner || parsed.title).trim().slice(0, 34),
+          beats: parsed.beats.slice(0, 6).map((b, i) => ({
+            speaker: b.speaker === 'female' ? 'female' : b.speaker === 'male' ? 'male' : i % 2 === 0 ? 'male' : 'female',
+            line: String(b.line || '').trim().slice(0, 180),
+            emotionA: String(b.emotionA || 'neutral'),
+            emotionB: String(b.emotionB || 'neutral'),
+            shot: String(b.shot || (i % 2 === 0 ? 'closeup-a' : 'closeup-b')),
+            propType: String(b.propType || 'none'),
           })),
         };
       }
     } catch {
-      // fall through to clean fallback
+      // fall through
     }
   }
 
   return {
-    title: `${topic.slice(0, 65)} #Shorts`,
-    caption: `${topic}\n\nGimana menurut kalian? Tulis di komentar ya! #AnshelVirtual #3DAnimation #Shorts #FaktaUnik`,
-    badge: 'ANSHEL 3D',
-    accentColor: '#38bdf8',
-    scenes: [
+    title: `${topic.slice(0, 60)} #Shorts`,
+    caption: `${topic}\n\nKamu tim kerja sendiri atau dibantu AI nih? Komen di bawah! #AnshelVirtual #Animasi3D #Shorts #FaktaUnik`,
+    hookBanner: 'KOK BISA SECEPAT INI?!',
+    beats: [
       {
-        narration: `Pernah kepikiran nggak soal ${topic}? Ini fakta menarik yang jarang dibahas.`,
-        visualType: 'spark',
-        cameraMove: 'zoom-in',
+        speaker: 'male',
+        line: 'Alya, seriusan deh! Kok kerjaan numpuk segini banyak nggak kelar-kelar ya?',
+        emotionA: 'stress',
+        emotionB: 'neutral',
+        shot: 'closeup-a',
+        propType: 'chaos',
       },
       {
-        narration: 'Kalau dilihat lebih dekat, kuncinya ada di konsistensi eksekusi setiap hari.',
-        visualType: 'chart',
-        cameraMove: 'orbit',
+        speaker: 'female',
+        line: 'Lah, kamu masih kerjain semuanya sendirian satu-satu, Galih? Pantesan capek!',
+        emotionA: 'shock',
+        emotionB: 'shock',
+        shot: 'closeup-b',
+        propType: 'chaos',
       },
       {
-        narration: 'Dengan sistem yang rapi dan tim yang kompak, hasilnya bisa jauh lebih cepat terasa.',
-        visualType: 'rocket',
-        cameraMove: 'hero-low',
+        speaker: 'female',
+        line: 'Coba bagi tugasnya ke tim AI! Riset, draf, sampai jadwal langsung jalan barengan.',
+        emotionA: 'neutral',
+        emotionB: 'excited',
+        shot: 'two-shot',
+        propType: 'idea',
       },
       {
-        narration: 'Menurut kamu gimana? Jangan lupa simpan video ini dan tulis pendapatmu di komentar ya!',
-        visualType: 'trophy',
-        cameraMove: 'dramatic-push',
+        speaker: 'male',
+        line: 'Wih, jadi kayak punya studio sendiri yang jalan otomatis dong?!',
+        emotionA: 'excited',
+        emotionB: 'happy',
+        shot: 'prop-zoom',
+        propType: 'ai',
+      },
+      {
+        speaker: 'female',
+        line: 'Persis! Kerjaan yang biasanya makan seharian, sekarang beres dalam hitungan menit.',
+        emotionA: 'happy',
+        emotionB: 'excited',
+        shot: 'closeup-b',
+        propType: 'rocket',
+      },
+      {
+        speaker: 'male',
+        line: 'Gokil sih! Kalian udah nyobain cara ini belum? Tulis di komentar ya!',
+        emotionA: 'happy',
+        emotionB: 'happy',
+        shot: 'two-shot',
+        propType: 'growth',
       },
     ],
   };
 }
 
-async function synthesizeVoiceOver(text, outMp3, voiceGender) {
-  const voiceName = voiceGender === 'female' ? 'id-ID-GadisNeural' : 'id-ID-ArdiNeural';
+function parseVttTime(ts) {
+  const m = /(\d+):(\d+):(\d+)[.,](\d+)/.exec(ts.trim());
+  if (!m) return 0;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+}
+
+function parseVttCues(vttText) {
+  const cues = [];
+  const blocks = vttText.split(/\r?\n\r?\n/);
+  for (const block of blocks) {
+    const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const timeIdx = lines.findIndex((l) => l.includes('-->'));
+    if (timeIdx < 0) continue;
+    const [startRaw, endRaw] = lines[timeIdx].split('-->');
+    const text = lines.slice(timeIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+    if (!text) continue;
+    cues.push({ start: parseVttTime(startRaw), end: parseVttTime(endRaw), text });
+  }
+  return cues;
+}
+
+async function synthesizeBeat(beat, idx, sandbox) {
+  const voiceName = beat.speaker === 'female' ? 'id-ID-GadisNeural' : 'id-ID-ArdiNeural';
+  const emo = beat.speaker === 'female' ? beat.emotionB : beat.emotionA;
+  const pitch = emo === 'excited' || emo === 'shock' ? '+4Hz' : emo === 'stress' ? '-2Hz' : '+1Hz';
+  const rate = emo === 'excited' || emo === 'shock' ? '+10%' : '+7%';
+
+  const mp3Path = join(sandbox, `beat-${idx}.mp3`);
+  const wavPath = join(sandbox, `beat-${idx}.wav`);
+  const vttPath = join(sandbox, `beat-${idx}.vtt`);
+
   await execFileAsync('edge-tts', [
-    '--voice',
-    voiceName,
-    '--rate=+4%',
-    '--text',
-    text,
-    '--write-media',
-    outMp3,
+    '--voice', voiceName,
+    `--rate=${rate}`,
+    `--pitch=${pitch}`,
+    '--text', beat.line,
+    '--write-media', mp3Path,
+    '--write-subtitles', vttPath,
   ]);
+
+  // Trim leading/trailing silence slightly for snappy YouTube Shorts pacing
+  await execFileAsync('ffmpeg', [
+    '-v', 'error', '-y', '-i', mp3Path,
+    '-af', 'silenceremove=start_periods=1:start_silence=0.05:start_threshold=-45dB',
+    '-ar', '44100', '-ac', '2', wavPath,
+  ]);
+
   const { stdout } = await execFileAsync('ffprobe', [
-    '-v',
-    'error',
-    '-show_entries',
-    'format=duration',
-    '-of',
-    'default=noprint_wrappers=1:nokey=1',
-    outMp3,
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', wavPath,
   ]);
-  const dur = Number.parseFloat(stdout.trim());
-  return Number.isFinite(dur) && dur > 0.4 ? dur : 3.5;
+  const dur = Math.max(0.6, Number.parseFloat(stdout.trim()) || 2.5);
+  const vttRaw = await readFile(vttPath, 'utf8').catch(() => '');
+  const cues = parseVttCues(vttRaw);
+
+  // Build exact word timeline from cues (or evenly distributed fallback)
+  const words = beat.line.split(/\s+/).filter(Boolean);
+  let wordTimings = [];
+  if (cues.length > 0) {
+    for (const cue of cues) {
+      const cw = cue.text.split(/\s+/).filter(Boolean);
+      const span = Math.max(0.08, cue.end - cue.start);
+      cw.forEach((w, wi) => {
+        wordTimings.push({
+          word: w,
+          start: cue.start + (wi / cw.length) * span,
+          end: cue.start + ((wi + 1) / cw.length) * span,
+        });
+      });
+    }
+  }
+  if (wordTimings.length === 0) {
+    wordTimings = words.map((w, wi) => ({
+      word: w,
+      start: (wi / words.length) * dur,
+      end: ((wi + 1) / words.length) * dur,
+    }));
+  }
+
+  return { wavPath, duration: dur, wordTimings };
 }
 
 async function sendTelegramVideo(token, chatId, mp4Path, caption) {
@@ -129,7 +216,7 @@ async function sendTelegramVideo(token, chatId, mp4Path, caption) {
   form.append('chat_id', String(chatId));
   form.append('caption', caption.slice(0, 1000));
   form.append('supports_streaming', 'true');
-  form.append('video', new Blob([bytes], { type: 'video/mp4' }), 'anshel-3d-video.mp4');
+  form.append('video', new Blob([bytes], { type: 'video/mp4' }), 'anshel-3d-shorts.mp4');
   const res = await fetch(`https://api.telegram.org/bot${token}/sendVideo`, {
     method: 'POST',
     body: form,
@@ -142,67 +229,68 @@ async function sendTelegramVideo(token, chatId, mp4Path, caption) {
   return data.result.message_id;
 }
 
-const sandbox = await mkdtemp(join(tmpdir(), 'anshel-3d-vid-'));
+const sandbox = await mkdtemp(join(tmpdir(), 'anshel-3d-v2-'));
 let browser;
 let server;
 
 try {
-  console.log('[1/4] Membuat naskah & storyboard 3D untuk topik:', topic);
-  const storyboard = await generateStoryboard(topic);
-  console.log('[1/4] Judul:', storyboard.title, '| Scenes:', storyboard.scenes.length);
+  console.log('[1/4] Membuat naskah dialog 2 karakter (Galih & Alya) untuk topik:', topic);
+  const storyboard = await generateDialogueStoryboard(topic);
+  console.log('[1/4] Judul:', storyboard.title, '| Beats:', storyboard.beats.length);
 
-  console.log('[2/4] Generate voice-over neural bahasa Indonesia...');
-  const sceneTracks = [];
-  const concatList = [];
-  let totalDuration = 0;
-
-  // 0.25s silence spacer for crisp scene pacing
-  const silencePath = join(sandbox, 'silence.wav');
+  console.log('[2/4] Generate dual-voice neural dubbing (Ardi + Gadis) & SFX...');
+  const gapSec = 0.14;
+  const gapPath = join(sandbox, 'gap.wav');
+  // Subtle crisp pop/whoosh cue between dialogue cuts
   await execFileAsync('ffmpeg', [
     '-v', 'error', '-y',
-    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
-    '-t', '0.25',
-    silencePath,
+    '-f', 'lavfi', '-i', `aevalsrc=0.06*sin(2*PI*(520+1800*t)*t)*exp(-22*t):s=44100:d=${gapSec}`,
+    '-ac', '2', gapPath,
   ]);
 
-  for (let i = 0; i < storyboard.scenes.length; i++) {
-    const sc = storyboard.scenes[i];
-    const mp3Path = join(sandbox, `scene-${i}.mp3`);
-    const wavPath = join(sandbox, `scene-${i}.wav`);
-    const dur = await synthesizeVoiceOver(sc.narration, mp3Path, requestedVoice);
-    await execFileAsync('ffmpeg', [
-      '-v', 'error', '-y', '-i', mp3Path, '-ar', '44100', '-ac', '2', wavPath,
-    ]);
-    sceneTracks.push({
-      ...sc,
+  const beatTracks = [];
+  const concatLines = [];
+  let totalDuration = 0;
+
+  for (let i = 0; i < storyboard.beats.length; i++) {
+    const beat = storyboard.beats[i];
+    const synth = await synthesizeBeat(beat, i, sandbox);
+    beatTracks.push({
+      ...beat,
       start: totalDuration,
-      duration: dur + 0.25,
-      words: sc.narration.split(/\s+/).filter(Boolean),
+      duration: synth.duration + gapSec,
+      speechDuration: synth.duration,
+      words: synth.wordTimings.map((w) => w.word),
+      wordTimings: synth.wordTimings,
     });
-    concatList.push(`file '${wavPath}'`, `file '${silencePath}'`);
-    totalDuration += dur + 0.25;
+    concatLines.push(`file '${synth.wavPath}'`, `file '${gapPath}'`);
+    totalDuration += synth.duration + gapSec;
   }
 
   const concatTxt = join(sandbox, 'concat.txt');
-  await writeFile(concatTxt, concatList.join('\n') + '\n');
+  await writeFile(concatTxt, concatLines.join('\n') + '\n');
   const voiceWav = join(sandbox, 'voice.wav');
   await execFileAsync('ffmpeg', [
     '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concatTxt, '-c', 'copy', voiceWav,
   ]);
 
-  // Mix natural voice-over with subtle warm ambient synth pad
+  // Upbeat rhythmic background synth pulse mixed softly under dialogue
   const finalAudio = join(sandbox, 'mixed.aac');
+  const beatExpr =
+    '0.035*sin(2*PI*130.81*t)*pow(0.5+0.5*sin(2*PI*2*t),3)' +
+    '+0.022*sin(2*PI*261.63*t)*pow(0.5+0.5*sin(2*PI*4*t),4)' +
+    '+0.016*sin(2*PI*329.63*t)*pow(0.5+0.5*sin(2*PI*2*t+1.5),2)';
   await execFileAsync('ffmpeg', [
     '-v', 'error', '-y',
     '-i', voiceWav,
     '-f', 'lavfi', '-t', String(totalDuration.toFixed(2)),
-    '-i', 'aevalsrc=0.025*sin(2*PI*174.61*t)+0.018*sin(2*PI*220*t)+0.012*sin(2*PI*261.63*t):s=44100',
-    '-filter_complex', '[0:a]volume=1.15[v];[1:a]lowpass=f=600,volume=0.35[bg];[v][bg]amix=inputs=2:duration=first:dropout_transition=2[out]',
+    '-i', `aevalsrc=${beatExpr}:s=44100`,
+    '-filter_complex', '[0:a]volume=1.25[v];[1:a]lowpass=f=900,volume=0.38[bg];[v][bg]amix=inputs=2:duration=first:dropout_transition=2[out]',
     '-map', '[out]', '-c:a', 'aac', '-b:a', '128k',
     finalAudio,
   ]);
 
-  console.log(`[3/4] Render animasi 3D Three.js (${totalDuration.toFixed(1)}s @ ${FPS}fps)...`);
+  console.log(`[3/4] Render animasi 3D 2-karakter interaktif (${totalDuration.toFixed(1)}s @ ${FPS}fps)...`);
   const stageHtml = await readFile(resolve('scripts/threejs-video-stage.html'));
   const threeJs = await readFile(resolve('node_modules/three/build/three.module.js'));
   const threeCore = await readFile(resolve('node_modules/three/build/three.core.js'));
@@ -229,10 +317,6 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 720, height: 1280 } });
   await page.goto(origin, { waitUntil: 'networkidle' });
-  await page.evaluate(({ voice, accentColor }) => window.configureActorStyle({ voice, accentColor }), {
-    voice: requestedVoice,
-    accentColor: storyboard.accentColor,
-  });
 
   const outputMp4 = join(outDir, 'video.mp4');
   const totalFrames = Math.ceil(totalDuration * FPS);
@@ -244,7 +328,7 @@ try {
       '-f', 'image2pipe', '-framerate', String(FPS), '-vcodec', 'mjpeg', '-i', 'pipe:0',
       '-i', finalAudio,
       '-map', '0:v', '-map', '1:a',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '23',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '22',
       '-c:a', 'copy', '-shortest', '-movflags', '+faststart',
       outputMp4,
     ],
@@ -254,30 +338,37 @@ try {
 
   for (let f = 0; f < totalFrames; f++) {
     const t = f / FPS;
-    const scIdx = sceneTracks.findIndex((s) => t >= s.start && t < s.start + s.duration);
-    const sc = sceneTracks[scIdx >= 0 ? scIdx : sceneTracks.length - 1];
-    const localT = Math.max(0, t - sc.start);
-    const progress = Math.min(1, localT / sc.duration);
-    const activeWordIndex = Math.min(
-      sc.words.length - 1,
-      Math.floor((localT / Math.max(0.2, sc.duration - 0.25)) * sc.words.length)
-    );
-    const speaking = localT < sc.duration - 0.22;
-    const voiceEnergy = speaking ? 0.35 + 0.55 * Math.abs(Math.sin(t * 17.5) * Math.cos(t * 7.2)) : 0.05;
+    const bIdx = beatTracks.findIndex((b) => t >= b.start && t < b.start + b.duration);
+    const beat = beatTracks[bIdx >= 0 ? bIdx : beatTracks.length - 1];
+    const localT = Math.max(0, t - beat.start);
+    const progress = Math.min(1, localT / beat.duration);
+
+    let activeWordIndex = beat.wordTimings.findIndex((w) => localT >= w.start && localT <= w.end);
+    if (activeWordIndex < 0) {
+      activeWordIndex = Math.min(
+        beat.words.length - 1,
+        Math.floor((localT / Math.max(0.2, beat.speechDuration)) * beat.words.length)
+      );
+    }
+
+    const speaking = localT < beat.speechDuration;
+    const voiceEnergy = speaking ? 0.35 + 0.6 * Math.abs(Math.sin(t * 19.2) * Math.cos(t * 8.4)) : 0.04;
 
     const b64 = await page.evaluate(
-      (args) => window.renderVideoFrame(args),
+      (args) => window.renderDialogueFrame(args),
       {
         globalTime: t,
         sceneProgress: progress,
-        visualType: sc.visualType,
-        cameraMove: sc.cameraMove,
+        speaker: beat.speaker,
+        speakerName: beat.speaker === 'female' ? 'Alya' : 'Galih',
+        emotionA: beat.emotionA,
+        emotionB: beat.emotionB,
+        propType: beat.propType,
+        shot: beat.shot,
         voiceEnergy,
-        badge: storyboard.badge,
-        words: sc.words,
+        words: beat.words,
         activeWordIndex,
-        titleHook: storyboard.title,
-        accentColor: storyboard.accentColor,
+        hookTitle: storyboard.hookBanner,
       }
     );
 
@@ -296,16 +387,14 @@ try {
     topic,
     title: storyboard.title,
     caption: storyboard.caption,
-    voice: requestedVoice,
     durationSeconds: Number(totalDuration.toFixed(1)),
     artifactRunId: env.GITHUB_RUN_ID || null,
     status: 'pending_approval',
     createdAt: Date.now(),
   };
   await writeFile(join(outDir, 'metadata.json'), JSON.stringify(metadata, null, 2));
-  console.log('[4/4] Render selesai:', outputMp4, `(${totalDuration.toFixed(1)}s)`);
+  console.log('[4/4] Render v2 selesai:', outputMp4, `(${totalDuration.toFixed(1)}s)`);
 
-  // Save release record in PostgreSQL + send to Telegram via Galih & Hana
   if (env.DATABASE_URL) {
     const pgMod = await import('pg');
     const pool = new pgMod.default.Pool({ connectionString: env.DATABASE_URL, max: 1, allowExitOnIdle: true });
@@ -324,11 +413,11 @@ try {
       galihToken,
       chatId,
       outputMp4,
-      `🎬 Render 3D Three.js beres, Bos! (${metadata.durationSeconds} dtk · VO ${requestedVoice === 'female' ? 'Gadis' : 'Ardi'} Neural)\nTopik: ${topic}`
+      `🎬 Video 3D Interaktif v2 beres, Bos! (${metadata.durationSeconds} dtk · Dialog 2 Karakter Galih & Alya · Shot-Reverse-Shot)\nTopik: ${topic}`
     );
 
     const hanaText = [
-      `Halo Bos Dika! Video dari Galih udah siap nih buat dirilis (ID: ${releaseId}).`,
+      `Halo Bos Dika! Versi baru video 3D interaktif dari Galih udah siap nih (ID: ${releaseId}).`,
       '',
       `📌 Usulan Judul:`,
       metadata.title,
@@ -336,7 +425,7 @@ try {
       `📝 Caption:`,
       metadata.caption,
       '',
-      `Gimana Bos, judul & videonya udah oke buat di-upload ke sosmed (YouTube Shorts / TikTok / Instagram Reels)?`,
+      `Gimana Bos, interaksi & judulnya udah oke buat di-upload ke sosmed?`,
     ].join('\n');
 
     await sendOfficeBotMessage(env, bots.configured.includes('social') ? 'social' : 'management', hanaText, {
@@ -351,7 +440,7 @@ try {
         ],
       },
     });
-    console.log('[4/4] Video terkirim oleh Galih & approval card terkirim oleh Hana!');
+    console.log('[4/4] Video v2 terkirim oleh Galih & approval card terkirim oleh Hana!');
   }
 } finally {
   await browser?.close().catch(() => {});
