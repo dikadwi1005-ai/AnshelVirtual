@@ -137,7 +137,7 @@ export async function sendOfficeBotMessage(env,division,text,options={}) {
   try {
     res=await (options.fetchImpl ?? fetch)('https://api.telegram.org/bot'+token+'/sendMessage',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
-      signal:AbortSignal.timeout(6000),
+      signal:AbortSignal.timeout(12000),
     });
     if (!res.ok) {
       const failure=new Error('Telegram HTTP request rejected');
