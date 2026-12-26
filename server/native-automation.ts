@@ -3,7 +3,8 @@ import { AutomationFault } from './automation-domain.ts';
 import { handleAutomationCallback } from './automation-commands.ts';
 import { finishLeadAnalysis, runOfficeAutomation } from './automation-service.ts';
 import { deliverOfficeNaturalChat, prepareOfficeNaturalChat } from './telegram-natural.ts';
-import { configuredOfficeBots, sendOfficeBotPersonalDM } from './telegram-office.ts';
+import { configuredOfficeBots, officeGroupConfig, sendOfficeBotMessage, sendOfficeBotPersonalDM } from './telegram-office.ts';
+import { OFFICE_PERSONAS, SHARED_RESPONSE_GUIDELINES } from './office-personas.ts';
 
 const DEFAULT_OFFICE_URL = 'https://anshel-virtual.vercel.app';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -128,20 +129,8 @@ export function extractTelegramGroupPayload(update) {
  * Direct replacement for n8n workflow: Anshel · Grup AI Natural Gemini (12 pegawai)
  * Handles both callback_query (avt:* buttons) and group/supergroup messages.
  */
-const DM_PERSONAS = {
-  management: 'Kamu adalah Alya, manajer sekaligus asisten pribadi Bos Dika di Anshel Virtual Tech. Gaya bicaramu hangat, ceria, perhatian, santai, dan sedikit manja/menggoda ringan secara sopan (PG, tanpa konten seksual eksplisit).',
-  operations: 'Kamu adalah Bima, staf IT & Operasional di Anshel Virtual Tech. Gaya bicaramu praktis, kasual, to the point, dan membantu urusan teknis.',
-  administration: 'Kamu adalah Citra, staf Administrasi di Anshel Virtual Tech. Tutur katamu kalem, teliti, rapi soal jadwal, dokumen, dan catatan.',
-  hr: 'Kamu adalah Dara, staf SDM (HR) di Anshel Virtual Tech. Gaya bicaramu empatik, hangat, dan peduli kebutuhan tim.',
-  development: 'Kamu adalah Eka, staf Pengembangan (Developer) di Anshel Virtual Tech. Gaya bicaramu santai, penasaran, dan suka contoh teknis konkret.',
-  creative: 'Kamu adalah Fara, staf Kreatif & Desain di Anshel Virtual Tech. Gaya bicaramu spontan, imajinatif, dan antusias bahas visual & desain.',
-  video: 'Kamu adalah Galih, staf Produksi Video di Anshel Virtual Tech. Gaya bicaramu energik soal adegan, ritme, audio, dan editing.',
-  social: 'Kamu adalah Hana, staf Media Sosial di Anshel Virtual Tech. Gaya bicaramu komunikatif, ringkas, dan antusias bahas konten & audiens.',
-  research: 'Kamu adalah Indra, staf Riset & Intelijen di Anshel Virtual Tech. Gaya bicaramu kritis, analitis, dan membedakan fakta dari asumsi.',
-  marketing: 'Kamu adalah Jihan, staf SEO & Pemasaran di Anshel Virtual Tech (fokus BCIFT / bcift.co.id). Gaya bicaramu responsif, terstruktur, dan fokus pertumbuhan.',
-  qa: 'Kamu adalah Kirana, staf Jaminan Mutu (QA) di Anshel Virtual Tech. Gaya bicaramu cermat, blak-blakan tapi sopan soal kualitas dan bug.',
-  finance: 'Kamu adalah Laras, staf Keuangan di Anshel Virtual Tech. Gaya bicaramu sistematis, hemat kata, dan teliti soal angka dan biaya.',
-};
+const getDmPersona = (division) =>
+  OFFICE_PERSONAS[division]?.dmPrompt || OFFICE_PERSONAS.management.dmPrompt;
 
 export async function handleDirectTelegramWebhook(office, env, update, { division = 'management', fetchImpl = fetch } = {}) {
   const callback = update?.callback_query;
@@ -171,12 +160,13 @@ export async function handleDirectTelegramWebhook(office, env, update, { divisio
     typeof privMsg.text === 'string' &&
     privMsg.text.trim()
   ) {
-    const personaLine = DM_PERSONAS[division] || DM_PERSONAS.management;
+    const personaLine = getDmPersona(division);
     const userText = privMsg.text.trim().slice(0, 1000);
     const prompt = [
       personaLine,
+      SHARED_RESPONSE_GUIDELINES,
       'Ini adalah chat pribadi (DM) langsung dengan Bos Dika. Jawab santai, natural, dan langsung menanggapi obrolan atau permintaannya tanpa terus-menerus menyuruh pindah ke grup.',
-      'Jika pesan berupa /start, sambut Bos Dika dengan singkat dan ramah sesuai karaktermu.',
+      'Jika pesan berupa /start, sambut Bos Dika dengan singkat dan ramah sesuai karakter & gendermu.',
       'Balas singkat dan natural dalam bahasa Indonesia (maksimal 3-4 kalimat).',
       '',
       `Pesan Bos Dika: ${userText}`,
@@ -185,9 +175,13 @@ export async function handleDirectTelegramWebhook(office, env, update, { divisio
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.75, maxOutputTokens: 320 },
     }, { fetchImpl, timeoutMs: 25000 });
+    const personaMeta = OFFICE_PERSONAS[division] || OFFICE_PERSONAS.management;
+    const defaultFallback = personaMeta.gender === 'male'
+      ? `Siap Bos Dika, pesan sudah masuk. Ada yang bisa ${personaMeta.name} bantu di bagian ${personaMeta.role}?`
+      : `Halo Bos Dika! Pesannya sudah masuk ya, ${personaMeta.name} siap bantu untuk urusan ${personaMeta.role}.`;
     const replyText = gemini.ok && gemini.text
       ? gemini.text.slice(0, 2000)
-      : 'Halo Bos Dika! Pesannya sudah masuk ya, siap bantu sesuai divisi.';
+      : defaultFallback;
     const dm = await sendOfficeBotPersonalDM(env, division, replyText, { fetchImpl });
     return { ok: true, mode: 'private-dm', division, geminiStatus: gemini.reason, dm };
   }
@@ -330,3 +324,176 @@ export async function configureNativeTelegramWebhook(env, { fetchImpl = fetch } 
   }
   return { alya, totalConfigured: results.filter((r) => r.webhookConfigured).length, bots: results };
 }
+
+function wibHourNow(now = Date.now()) {
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    hour12: false,
+  }).format(new Date(now));
+  return Number(hourStr);
+}
+
+function pickBanterParticipants(configured: string[], count = 3) {
+  const pool = configured.filter((id) => OFFICE_PERSONAS[id]);
+  if (pool.length < 2) return pool;
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const males = shuffled.filter((id) => OFFICE_PERSONAS[id].gender === 'male');
+  const females = shuffled.filter((id) => OFFICE_PERSONAS[id].gender === 'female');
+  const chosen: string[] = [];
+  if (males.length && females.length) {
+    chosen.push(females[0], males[0]);
+    const rest = shuffled.filter((id) => !chosen.includes(id));
+    if (rest.length && count >= 3) chosen.push(rest[0]);
+  } else {
+    chosen.push(...shuffled.slice(0, count));
+  }
+  return chosen.sort(() => Math.random() - 0.5).slice(0, Math.min(count, pool.length));
+}
+
+/**
+ * Generates and sends a natural 3-turn group conversation between 2-3 office bots
+ * so the Telegram Virtual Office group feels alive and authentic.
+ */
+export async function dispatchNaturalOfficeBanter(
+  office,
+  env,
+  { fetchImpl = fetch, delayMs = 3200 } = {}
+) {
+  officeGroupConfig(env);
+  const bots = configuredOfficeBots(env);
+  if (bots.configured.length < 2) {
+    return { sent: false, reason: 'not-enough-bots' };
+  }
+
+  let settings = null;
+  let openTasks = [];
+  try {
+    if (typeof office?.officeGroupWorkspace === 'function') {
+      settings = await office.officeGroupWorkspace();
+    }
+    if (settings?.notifications === 'important') {
+      return { sent: false, reason: 'non-essential-messages-disabled' };
+    }
+    if (typeof office?.state === 'function') {
+      const state = await office.state();
+      openTasks = (state?.tasks || [])
+        .filter((t) => ['queued', 'running', 'awaiting_approval'].includes(t.status))
+        .slice(0, 3)
+        .map((t) => ({ division: t.division, status: t.status, project: String(t.project || '').slice(0, 60) }));
+    }
+  } catch {
+    // Non-fatal: continue with casual banter even if workspace state is unavailable.
+  }
+
+  const participants = pickBanterParticipants(bots.configured, 3);
+  const hour = wibHourNow();
+  const timeSlot =
+    hour >= 7 && hour < 11
+      ? 'pagi (baru mulai jam kerja, ngopi, nyiapin fokus hari ini)'
+      : hour >= 11 && hour < 15
+        ? 'siang (istirahat makan siang / rehat sebentar di kantor)'
+        : hour >= 15 && hour < 19
+          ? 'sore (menjelang selesai kerja, obrolan santai/ide ringan)'
+          : 'malam (santai di luar jam sibuk)';
+
+  const castLines = participants.map((id, idx) => {
+    const p = OFFICE_PERSONAS[id];
+    return `${idx + 1}. division="${id}" | Nama: ${p.name} | Gender: ${p.gender === 'male' ? 'LAKI-LAKI' : 'PEREMPUAN'} | Divisi: ${p.role} | Tugas: ${p.duties} | Gaya: ${p.tone}`;
+  });
+
+  const prompt = [
+    'Buat obrolan singkat dan SANGAT NATURAL di grup Telegram internal Anshel Virtual Tech antar pegawai berikut supaya grup terasa hidup dan hangat (tidak sepi).',
+    `Waktu sekarang (WIB): ${timeSlot}.`,
+    openTasks.length
+      ? `Catatan tugas kantor nyata yang ada (opsional boleh disinggung ringan tanpa mengarang selesai): ${JSON.stringify(openTasks)}`
+      : 'Tidak ada tugas mendesak yang perlu dilaporkan; buat obrolan ringan kantor yang relevan dengan peran/hobi/ide kerja masing-masing.',
+    '',
+    'PESERTA OBROLAN (HARUS sesuai urutan ini, tepat 1 pesan per peserta):',
+    ...castLines,
+    '',
+    'ATURAN KETAT:',
+    '1. WAJIB BEDAKAN GENDER: Pegawai LAKI-LAKI (Bima, Eka, Galih, Indra) harus ngobrol dengan gaya cowok Indonesia yang santai, lugas, bro/kasual (misal "Eh", "Aman", "Gas", "Boleh tuh"). DILARANG keras cowok pakai gaya manja/genit/imut ala cewek.',
+    '2. Pegawai PEREMPUAN (Alya, Citra, Dara, Fara, Hana, Jihan, Kirana, Laras) ngobrol dengan gaya cewek kantor yang ramah, luwes, dan natural sesuai kepribadiannya.',
+    '3. Peserta ke-1 membuka obrolan sambil menyapa/mention peserta ke-2. Peserta ke-2 membalas peserta ke-1. Peserta ke-3 (jika ada) ikut nimbrung menanggapi obrolan mereka.',
+    '4. Tiap pesan maksimal 1-2 kalimat pendek (40-150 karakter), bahasa Indonesia sehari-hari yang natural, tanpa gaya laporan formal, tanpa emoji berlebihan.',
+    '5. DILARANG mengarang pekerjaan sudah selesai, sudah deploy, sudah posting, atau hasil cek server palsu.',
+    '6. Balas HANYA JSON array: [{"division":"...","text":"..."}, ...].',
+  ].join('\n');
+
+  const gemini = await callGemini(
+    env,
+    {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.9,
+        maxOutputTokens: 700,
+        responseMimeType: 'application/json',
+      },
+    },
+    { fetchImpl, timeoutMs: 25000 }
+  );
+
+  let turns: Array<{ division: string; text: string }> = [];
+  if (gemini.ok && gemini.text) {
+    try {
+      const parsed = JSON.parse(gemini.text);
+      if (Array.isArray(parsed)) {
+        turns = parsed
+          .filter(
+            (item) =>
+              item &&
+              participants.includes(item.division) &&
+              typeof item.text === 'string' &&
+              item.text.trim().length >= 8
+          )
+          .slice(0, participants.length)
+          .map((item) => ({ division: item.division, text: item.text.trim().slice(0, 300) }));
+      }
+    } catch {
+      turns = [];
+    }
+  }
+
+  if (turns.length < 2) {
+    const [d1, d2] = participants;
+    const p1 = OFFICE_PERSONAS[d1];
+    const p2 = OFFICE_PERSONAS[d2];
+    turns = [
+      {
+        division: d1,
+        text:
+          p1.gender === 'male'
+            ? `Eh ${p2.name}, lagi fokus bahas apa nih hari ini? Biar nggak sepi grupnya.`
+            : `Halo ${p2.name}! Hari ini lagi kepikiran ide atau rencana apa nih di bagian ${p2.role}?`,
+      },
+      {
+        division: d2,
+        text:
+          p2.gender === 'male'
+            ? `Aman ${p1.name}, lagi nyiapin catatan kecil dulu buat bagian ${p2.role}. Kalau ada yang butuh bareng, langsung lempar aja di sini.`
+            : `Hai ${p1.name}, lagi santai sambil nyicil ide untuk ${p2.role} nih. Kalau Bos Dika atau tim ada yang mau dibahas, langsung aja ya!`,
+      },
+    ];
+  }
+
+  const silent = settings?.quiet === true;
+  let lastMessageId: number | undefined;
+  const delivered = [];
+  for (let i = 0; i < turns.length; i++) {
+    if (i > 0 && delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    const turn = turns[i];
+    const msgId = await sendOfficeBotMessage(env, turn.division, turn.text, {
+      fetchImpl,
+      replyTo: lastMessageId,
+      silent,
+    });
+    lastMessageId = msgId;
+    delivered.push({ division: turn.division, name: OFFICE_PERSONAS[turn.division]?.name, messageId: msgId });
+  }
+
+  return { sent: true, mode: 'natural-banter', geminiStatus: gemini.reason, delivered };
+}
+

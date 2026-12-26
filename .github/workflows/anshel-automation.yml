@@ -6,8 +6,10 @@ on:
     - cron: '*/15 * * * *'
     # Tiap jam (Auto Office dispatch + ringkasan sore WIB)
     - cron: '0 * * * *'
-    # Senin-Jumat 12:00 WIB (05:00 UTC) - Obrolan virtual siang Auto Office
-    - cron: '0 5 * * 1-5'
+    # Obrolan natural antar bot di grup 3x sehari (Senin-Sabtu: 09:00, 12:30, 16:00 WIB)
+    - cron: '0 2 * * 1-6'
+    - cron: '30 5 * * 1-6'
+    - cron: '0 9 * * 1-6'
     # Senin-Jumat 09:00-16:40 WIB (02:00-09:40 UTC) tiap 20 menit - Draf Gemini terjadwal
     - cron: '*/20 2-9 * * 1-5'
   workflow_dispatch:
@@ -15,9 +17,10 @@ on:
       task:
         description: 'Pilih tugas yang dijalankan'
         required: true
-        default: 'all'
+        default: 'office-banter'
         type: choice
         options:
+          - office-banter
           - all
           - automation-15m
           - auto-office-hourly
@@ -68,11 +71,17 @@ jobs:
           github.event.inputs.task == 'auto-office-hourly'
         run: node scripts/run-office-cron.ts auto-office-hourly
 
-      - name: Auto Office - Obrolan virtual siang (12:00 WIB)
+      - name: Auto Office - Interaksi natural antar bot di grup (09:00, 12:30, 16:00 WIB)
         if: >-
-          github.event.schedule == '0 5 * * 1-5' ||
+          github.event.schedule == '0 2 * * 1-6' ||
+          github.event.schedule == '30 5 * * 1-6' ||
+          github.event.schedule == '0 9 * * 1-6' ||
           github.event.inputs.task == 'all' ||
-          github.event.inputs.task == 'auto-office-checkin'
+          github.event.inputs.task == 'office-banter'
+        run: node scripts/run-office-cron.ts office-banter
+
+      - name: Auto Office - Checkin manual
+        if: github.event.inputs.task == 'auto-office-checkin'
         run: node scripts/run-office-cron.ts auto-office-checkin
 
       - name: Gemini Scheduled Draft Worker (maks 3 draf/hari)

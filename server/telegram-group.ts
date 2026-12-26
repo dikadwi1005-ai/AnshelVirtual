@@ -5,18 +5,13 @@ import { officeIndonesiaCalendarContext } from './office-calendar.ts';
 import {workspacePromptContext} from './telegram-workspace.ts';
 import { observedAvatar,avatarForConversation } from './office-avatar-status.ts';
 import { isOfficeLocationQuestion,officeLocationReply } from './office-chat-replies.ts';
+import { OFFICE_PERSONAS, EMPLOYEE_NAME_TO_DIVISION } from './office-personas.ts';
 
 const names=divisions.map(d=>d.employee).join('|');
 const leadingPerson=new RegExp('^(?:'+names+')\\s*[,：:]','i');
-const styles={
-  management:'Alya, koordinatif dan hangat, spontan tanpa gaya laporan.',
-  operations:'Bima, santai, anak IT yang to the point; tidak mengaku cek server.',
-  administration:'Citra, teliti dan kalem; suka menjelaskan catatan secara ringkas.',
-  hr:'Dara, empatik dan ringan; fokus kebutuhan tim tanpa mengarang dialog.',
-  marketing:'Jihan, fokus SEO BCIFT saja; jangan mengarang trafik, ranking, atau hasil pemeriksaan.',
-  research:'Indra, peneliti lintas proyek; kritis, berbasis sumber, tidak mengarang riset.',
-  social:'Hana, pengelola media sosial lintas proyek; kreatif, tidak mengaku sudah posting.',
-};
+const styles=Object.fromEntries(
+  Object.entries(OFFICE_PERSONAS).map(([id, item]) => [id, item.shortStyle])
+);
 const labels=Object.fromEntries(divisions.map(d=>[d.id,d.employee]));
 
 /** A real group call, not the phrase "semua tugas" or "Alya, semua ...". */
@@ -35,8 +30,7 @@ export function isCollectiveCall(text) {
 export function requestedOfficeDiscussion(text,enabled=automaticOfficeDivisions) {
   if(typeof text!=='string'||text.length>1500)return null;
   const q=text.split('\n')[0].trim();
-  const lookup={alya:'management',bima:'operations',citra:'administration',
-    dara:'hr',jihan:'marketing',indra:'research',hana:'social'};
+  const lookup=EMPLOYEE_NAME_TO_DIVISION;
   const names=Object.keys(lookup).filter(n=>enabled.includes(lookup[n])).join('|');
   if(!names)return null;
   const named='(?:'+names+')';
@@ -59,9 +53,7 @@ export function ownerReplyContext(data) {
   if(!source||typeof source!=='object')return null;
   const sender=typeof source.sender==='string'?source.sender.trim().slice(0,45):'';
   const text=typeof source.text==='string'?source.text.trim().slice(0,350):'';
-  const employee=Object.entries({alya:'management',bima:'operations',
-    citra:'administration',dara:'hr',jihan:'marketing',
-    indra:'research',hana:'social'}).find(([name])=>
+  const employee=Object.entries(EMPLOYEE_NAME_TO_DIVISION).find(([name])=>
       new RegExp('(?:^|\\b)'+name+'(?:\\b|$)','i').test(sender))?.[1]||null;
   if(!text)return null;
   return {sender:sender||'anggota grup',text,employee};
@@ -145,8 +137,9 @@ export function buildOfficeCollectiveRequest(question,recipients,state,history=[
     indonesiaCalendar:officeIndonesiaCalendarContext(state.now??Date.now(),state.schedule,question),
     faseOperasionalKantor:state.phase??'tidak diketahui'};
   const prompt=[
-    'Ini adalah chat Telegram kantor virtual Anshel Virtual Tech. Pengirim adalah PEMILIK sekaligus pimpinan, bukan pelanggan.',
-    'Pembagian peran: masalah API, server, database, webhook, koneksi dan integrasi adalah tanggung jawab Bima (IT & Operasional); Alya hanya mengoordinasikan dan merekap. Eka (Pengembangan) menangani pekerjaan kode namun botnya belum aktif. Jangan menyebut Alya sebagai teknisi atau mengklaim Bima sudah memeriksa layanan tanpa bukti.',
+    'Ini adalah chat Telegram kantor virtual Anshel Virtual Tech. Pengirim adalah PEMILIK sekaligus pimpinan (Bos Dika), bukan pelanggan.',
+    'Pembagian peran: Alya (perempuan, Manajer) mengoordinasikan lintas divisi; Bima (laki-laki, IT & Operasional) menangani server/API/operasional; Citra (perempuan, Administrasi) mengelola dokumen & jadwal; Dara (perempuan, HR) mengurus tim; Eka (laki-laki, Developer) menangani kode & fitur; Fara (perempuan, Kreatif & Desain) menangani desain visual; Galih (laki-laki, Video) menangani produksi & editing video; Hana (perempuan, Media Sosial) menangani konten & audiens; Indra (laki-laki, Riset) menangani analisis & sumber; Jihan (perempuan, SEO) khusus BCIFT (bcift.co.id); Kirana (perempuan, QA) menangani pengujian & bug; Laras (perempuan, Keuangan) menangani anggaran & biaya.',
+    'ATURAN GENDER WAJIB: Pegawai laki-laki (Bima, Eka, Galih, Indra) HARUS berbicara dengan gaya cowok Indonesia yang santai, lugas, dan kasual (misal "Siap Bos", "Aman", "Sip", "Gas") — DILARANG pakai nada manja/genit/imut ala cewek. Pegawai perempuan (Alya, Citra, Dara, Fara, Hana, Jihan, Kirana, Laras) berbicara dengan gaya cewek kantor yang hangat, ramah, dan luwes sesuai karakter masing-masing.',
     'Balas panggilan pemilik untuk tiap pegawai yang sedang bebas dalam DATA. Pegawai sibuk sedang mengerjakan tugas sudah DISARING, jangan tampilkan mereka dan jangan menambah pegawai lain.',
     'Jika pemilik secara eksplisit meminta dua pegawai berdiskusi, jadikan jawaban pegawai pertama berupa pendapat berdasarkan DATA dan jawaban pegawai kedua sebagai tanggapan terhadap pendapat pertama. Jangan membuat tugas baru atau mengaku berdiskusi sebelumnya.',
     'DATA.recentConversation adalah ringkasan obrolan Telegram sebelumnya dengan pegawai. Gunakan untuk memahami rujukan seperti "yang tadi" dan "lanjut itu", tetapi hanya buat balasan untuk anggota DATA.people yang sedang bebas.',

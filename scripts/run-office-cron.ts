@@ -1,6 +1,6 @@
 import { createCloudStore } from '../server/cloud-store.ts';
 import { dispatchOfficeGroupCheckin, dispatchOfficeGroupEvent, configuredOfficeBots, officeGroupConfig, sendOfficeBotMessage } from '../server/telegram-office.ts';
-import { runNativeAutomationTick, runNativeScheduledDraftWorker } from '../server/native-automation.ts';
+import { dispatchNaturalOfficeBanter, runNativeAutomationTick, runNativeScheduledDraftWorker } from '../server/native-automation.ts';
 import { notifyAutomation, runAutomation } from '../server/studio-schedule.ts';
 
 const task = process.argv[2] || 'all';
@@ -55,6 +55,12 @@ async function runTask(name: string) {
   if (name === 'auto-office-checkin') {
     const result = await dispatchOfficeGroupCheckin(office, env);
     console.log('[auto-office-checkin]', JSON.stringify(result));
+    return;
+  }
+
+  if (name === 'office-banter') {
+    const result = await dispatchNaturalOfficeBanter(office, env);
+    console.log('[office-banter]', JSON.stringify(result));
     return;
   }
 

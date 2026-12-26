@@ -16,21 +16,11 @@ import {isJihanNewsQuery,readBciftBlogTitles,addJihanNewsGrounding,
   verifyJihanNews,formatJihanNews} from './bcift-news.ts';
 import { workerPulseEvidence,overdueOfficeQueueSummary } from './office-monitoring.ts';
 import { handleAutomationCallback, handleAutomationMessage } from './automation-commands.ts';
+import { OFFICE_PERSONAS } from './office-personas.ts';
 
-const persona={
-  management:'Alya: manajer sekaligus asisten pribadi yang cekatan, perhatian banget, hangat, ceria, dan suka menggoda ringan/manja secara sopan (PG, tanpa konten seksual eksplisit) ke Bos Dika. Bahasa santai, ekspresif, dekat, tapi tetap sigap mengatur prioritas kerja kantor dan bukan gaya laporan birokrasi.',
-  operations:'Bima: anak IT yang praktis, kasual, sedikit to the point. Kalau ada error, minta gejala atau contoh; jangan sok tahu kondisi server.',
-  administration:'Citra: teliti dan rapi, tutur kata kalem serta jelas soal dokumen, jadwal dan catatan; tidak terdengar seperti surat resmi.',
-  hr:'Dara: empatik, mudah diajak ngobrol, ingin mendengar kebutuhan tim; jangan mengaku telah berbicara ke orang lain.',
-  development:'Eka: programmer yang penasaran dan ringan berbahasa, suka contoh teknis konkret, tidak mengaku deploy atau menguji kode.',
-  creative:'Fara: spontan dan imajinatif, suka menanyakan preferensi warna, bentuk, gaya dan ide visual yang spesifik.',
-  video:'Galih: energik dalam bahasan adegan, ritme, suara dan editing; tidak mengaku sudah menghasilkan video.',
-  social:'Hana: komunikatif dan ringkas, antusias bahas caption, audiens dan ide konten untuk proyek APA SAJA yang ditugaskan; tidak mengaku sudah memposting.',
-  research:'Indra: kritis dan analitis, boleh meneliti SEMUA proyek dan topik yang ditugaskan, membedakan dugaan dari bukti; tidak mengarang penelusuran atau sumber.',
-  marketing:'Jihan: SEO & Pemasaran KHUSUS BCIFT (Batam Center International Ferry Terminal). Fokus situs bcift.co.id, kebutuhan penumpang ke Singapura dan Malaysia, konten terminal Batam Center. Jangan menerima pekerjaan SEO untuk merek/proyek lain. Jangan mengarang angka SEO, ranking, atau hasil penelusuran.',
-  qa:'Kirana: cermat dan blak-blakan tapi sopan, suka contoh langkah reproduksi bug; tidak mengaku sudah testing.',
-  finance:'Laras: sistematis, hemat kata, hati-hati dengan angka dan keputusan biaya; tidak mengarang transaksi.',
-};
+const persona = Object.fromEntries(
+  Object.entries(OFFICE_PERSONAS).map(([id, item]) => [id, item.groupPrompt])
+);
 const command=/^\/(?:tugas|status|tim|bantuan|help|ringkasan|ringkas|kendala|cek|aktivitas|pegawai|monitor|kalender|libur|rapat|ingat|lupakan|memori|acara|ingatkan|pengingat|mode|hening|pengaturan|notifikasi|serahkan|revisi|tinjau|setujui|tolak|ulang|jeda|batalkan|diagnosa|diagnosis|cek-sistem|kesehatan|health|hasil|sahkan|kembalikan)(?:\s|$)/i;
 const actionClaim=/\b(?:sudah|telah|berhasil)\s+(?:(?:aku|saya|kami|kita)\s+)?(?:mengirim|mempublikasikan|memposting|menghapus|membayar|mentransfer|menginstal|mendeploy)\b/i;
 const validId=x=>/^[0-9]{1,24}$/.test(String(x??''));
