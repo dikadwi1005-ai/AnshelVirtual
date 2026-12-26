@@ -59,8 +59,14 @@ async function runTask(name: string) {
   }
 
   if (name === 'office-banter') {
-    const result = await dispatchNaturalOfficeBanter(office, env);
+    const result = await dispatchNaturalOfficeBanter(office, env, { organic: false });
     console.log('[office-banter]', JSON.stringify(result));
+    return;
+  }
+
+  if (name === 'office-banter-organic') {
+    const result = await dispatchNaturalOfficeBanter(office, env, { organic: true });
+    console.log('[office-banter-organic]', JSON.stringify(result));
     return;
   }
 

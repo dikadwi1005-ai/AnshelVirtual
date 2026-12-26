@@ -1,5 +1,6 @@
+import pg from 'pg';
 import { createCloudStore } from '../server/cloud-store.ts';
-import { configuredOfficeBots } from '../server/telegram-office.ts';
+import { configuredOfficeBots, sendOfficeBotMessage, sendOfficeBotPersonalDM } from '../server/telegram-office.ts';
 import { handleDirectTelegramWebhook } from '../server/native-automation.ts';
 
 const env = process.env;
@@ -22,6 +23,7 @@ if (divisions.length === 0) {
 }
 
 const office = createCloudStore(env.DATABASE_URL);
+const settingPool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2, allowExitOnIdle: true });
 const offsets = new Map<string, number>();
 const dirtyOffsets = new Set<string>();
 
@@ -35,7 +37,175 @@ async function telegramCall(token: string, method: string, params: Record<string
   return response.json().catch(() => ({ ok: false, description: `HTTP ${response.status}` }));
 }
 
-// Clear any legacy webhooks (e.g. old Vercel URL) without dropping queued updates.
+async function dispatchGitHubWorkflow(workflowFile: string, inputs: Record<string, string>) {
+  const ghToken = env.GITHUB_TOKEN || '';
+  const repo = env.GITHUB_REPOSITORY || 'dikadwi1005-ai/AnshelVirtual';
+  if (!ghToken) return { ok: false, reason: 'no-github-token' };
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflowFile}/dispatches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${ghToken}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ ref: 'main', inputs }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return { ok: res.ok, status: res.status };
+}
+
+async function handleVideoStudioCommands(update: any, division: string) {
+  const ownerId = String(env.TELEGRAM_USER_ID || '');
+
+  // 1. Inline button callbacks from Hana's approval card (vid:approve|rename|reject:<id>)
+  const cb = update?.callback_query;
+  if (cb && typeof cb.data === 'string' && cb.data.startsWith('vid:')) {
+    const [, action, releaseId] = cb.data.split(':');
+    const botToken = tokens[division] || tokens.social || tokens.management;
+    if (String(cb.from?.id) !== ownerId) {
+      await telegramCall(botToken, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: 'Khusus persetujuan Bos Dika ya.',
+        show_alert: true,
+      });
+      return { handled: true, mode: 'video-callback-unauthorized' };
+    }
+
+    const row = (await settingPool.query('SELECT value FROM anshel.setting WHERE key=$1', [`video_release:${releaseId}`])).rows[0];
+    if (!row) {
+      await telegramCall(botToken, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: 'Data video tidak ditemukan.',
+        show_alert: true,
+      });
+      return { handled: true, mode: 'video-callback-not-found' };
+    }
+    const release = JSON.parse(row.value);
+    const hanaDiv = divisions.includes('social') ? 'social' : 'management';
+
+    if (action === 'approve') {
+      release.status = 'approved';
+      release.approvedAt = Date.now();
+      await settingPool.query(
+        'INSERT INTO anshel.setting(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+        [`video_release:${releaseId}`, JSON.stringify(release)]
+      );
+      await telegramCall(botToken, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: 'Disetujui! Hana mulai proses upload...',
+      });
+      const dispatched = await dispatchGitHubWorkflow('anshel-social-publish.yml', {
+        release_id: releaseId,
+        artifact_run_id: String(release.artifactRunId || ''),
+      });
+      await sendOfficeBotMessage(
+        env,
+        hanaDiv,
+        dispatched.ok
+          ? `Siap Bos Dika! Judul "${release.title}" disetujui. Hana lagi jalanin proses upload ke sosmed sekarang ya 🚀`
+          : `Judul "${release.title}" sudah disetujui Bos! Tapi trigger upload otomatis belum terhubung (status: ${dispatched.status || dispatched.reason}).`
+      );
+      return { handled: true, mode: 'video-approved', releaseId };
+    }
+
+    if (action === 'rename') {
+      await telegramCall(botToken, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: 'Kirim /judul ' + releaseId + ' Judul Baru di grup ya Bos!',
+      });
+      await sendOfficeBotMessage(
+        env,
+        hanaDiv,
+        `Oke Bos! Untuk ganti judul video ${releaseId}, cukup ketik:\n/judul ${releaseId} Judul Baru Yang Bos Mau\nNanti langsung Hana update sebelum upload ya.`
+      );
+      return { handled: true, mode: 'video-rename-prompt', releaseId };
+    }
+
+    if (action === 'reject') {
+      release.status = 'rejected';
+      await settingPool.query(
+        'INSERT INTO anshel.setting(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+        [`video_release:${releaseId}`, JSON.stringify(release)]
+      );
+      await telegramCall(botToken, 'answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: 'Rilis video dibatalkan.',
+      });
+      await sendOfficeBotMessage(env, hanaDiv, `Siap Bos, video "${release.title}" (ID: ${releaseId}) dibatalkan dan tidak di-upload.`);
+      return { handled: true, mode: 'video-rejected', releaseId };
+    }
+  }
+
+  // 2. Owner text commands: /buatvideo <topik> or /judul <id> <judul baru>
+  const msg = update?.message;
+  if (!msg || msg.from?.is_bot !== false || String(msg.from?.id) !== ownerId || typeof msg.text !== 'string') {
+    return { handled: false };
+  }
+  const text = msg.text.trim();
+  const isGroup = ['group', 'supergroup'].includes(msg.chat?.type);
+
+  // Only let primary management listener handle group commands to avoid duplicates
+  if (isGroup && division !== 'management') {
+    return { handled: false };
+  }
+
+  const makeVideoMatch = /^\/buatvideo(?:@\w+)?\s+(.{3,200})$/i.exec(text)
+    || /^(?:galih|video)[,:\s]+(?:tolong\s+)?(?:buat|bikin|bikinin|render|generate)\s+video\s+(?:tentang\s+|soal\s+)?(.{3,200})$/i.exec(text);
+  if (makeVideoMatch) {
+    const topic = makeVideoMatch[1].trim();
+    const voice = /\b(?:cewek|perempuan|wanita|gadis)\b/i.test(topic) ? 'female' : 'male';
+    const dispatched = await dispatchGitHubWorkflow('anshel-video-studio.yml', { topic, voice });
+    const galihDiv = divisions.includes('video') ? 'video' : 'management';
+    const reply = dispatched.ok
+      ? `Siap Bos! Gas masuk studio 3D Three.js buat render video tentang "${topic}" (VO neural ${voice === 'female' ? 'cewek' : 'cowok'}). Tunggu sekitar 1-2 menit, begitu beres langsung aku kirim MP4-nya ke grup biar Hana siapin judul & approval-nya!`
+      : `Siap Bos, topik "${topic}" sudah masuk, tapi trigger studio render lagi belum kebuka (${dispatched.status || dispatched.reason}).`;
+    if (isGroup) {
+      await sendOfficeBotMessage(env, galihDiv, reply, { replyTo: msg.message_id });
+    } else {
+      await sendOfficeBotPersonalDM(env, galihDiv, reply);
+    }
+    return { handled: true, mode: 'video-render-dispatched', topic };
+  }
+
+  const renameMatch = /^\/judul(?:@\w+)?\s+([a-f0-9]{6,12})\s+(.{3,100})$/i.exec(text);
+  if (renameMatch) {
+    const [, releaseId, newTitle] = renameMatch;
+    const row = (await settingPool.query('SELECT value FROM anshel.setting WHERE key=$1', [`video_release:${releaseId}`])).rows[0];
+    const hanaDiv = divisions.includes('social') ? 'social' : 'management';
+    if (!row) {
+      await sendOfficeBotMessage(env, hanaDiv, `ID video ${releaseId} nggak ketemu nih Bos. Cek lagi ID-nya ya.`, { replyTo: msg.message_id });
+      return { handled: true, mode: 'video-rename-missing' };
+    }
+    const release = JSON.parse(row.value);
+    release.title = newTitle.trim();
+    await settingPool.query(
+      'INSERT INTO anshel.setting(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+      [`video_release:${releaseId}`, JSON.stringify(release)]
+    );
+    await sendOfficeBotMessage(
+      env,
+      hanaDiv,
+      `Udah Hana update ya Bos! (ID: ${releaseId})\n\n📌 Judul Baru:\n${release.title}\n\nKalau udah oke, langsung klik Setujui & Upload di bawah ya:`,
+      {
+        replyTo: msg.message_id,
+        replyMarkup: {
+          inline_keyboard: [
+            [
+              { text: '✅ Setujui & Upload', callback_data: `vid:approve:${releaseId}` },
+              { text: '✏️ Ganti Lagi', callback_data: `vid:rename:${releaseId}` },
+            ],
+            [{ text: '❌ Tolak / Batal', callback_data: `vid:reject:${releaseId}` }],
+          ],
+        },
+      }
+    );
+    return { handled: true, mode: 'video-renamed', releaseId };
+  }
+
+  return { handled: false };
+}
+
+// Clear any legacy webhooks without dropping queued updates.
 await Promise.allSettled(
   divisions.map(async (division) => {
     const res = await telegramCall(tokens[division], 'deleteWebhook', { drop_pending_updates: false });
@@ -71,6 +241,12 @@ while (Date.now() < deadline) {
         offsets.set(division, nextOffset);
         dirtyOffsets.add(division);
         try {
+          const studio = await handleVideoStudioCommands(update, division);
+          if (studio.handled) {
+            processedCount++;
+            console.log(`[studio] division=${division} id=${update.update_id} mode=${studio.mode}`);
+            continue;
+          }
           const outcome = await handleDirectTelegramWebhook(office, env, update, { division });
           processedCount++;
           console.log(`[update] division=${division} id=${update.update_id} mode=${outcome?.mode || outcome?.reason || 'ok'}`);
@@ -85,7 +261,6 @@ while (Date.now() < deadline) {
   await new Promise((resolve) => setTimeout(resolve, intervalMs));
 }
 
-// Acknowledge final offsets with Telegram so processed updates are never replayed.
 if (dirtyOffsets.size > 0) {
   await Promise.allSettled(
     [...dirtyOffsets].map(async (division) => {
@@ -96,5 +271,6 @@ if (dirtyOffsets.size > 0) {
   );
 }
 
+await settingPool.end();
 console.log(`Poller cycle selesai. Total update diproses: ${processedCount}.`);
 process.exit(0);

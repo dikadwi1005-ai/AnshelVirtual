@@ -358,12 +358,24 @@ function pickBanterParticipants(configured: string[], count = 3) {
 export async function dispatchNaturalOfficeBanter(
   office,
   env,
-  { fetchImpl = fetch, delayMs = 3200 } = {}
+  { fetchImpl = fetch, delayMs = 3200, organic = false } = {}
 ) {
   officeGroupConfig(env);
   const bots = configuredOfficeBots(env);
   if (bots.configured.length < 2) {
     return { sent: false, reason: 'not-enough-bots' };
+  }
+
+  const hour = wibHourNow();
+  if (organic) {
+    // Organic mode: let bots chat spontaneously whenever they feel like it
+    // (skipping late night 00:00-06:59 WIB, with ~35% hourly spontaneity).
+    if (hour < 7) {
+      return { sent: false, reason: 'organic-quiet-night' };
+    }
+    if (Math.random() > 0.35) {
+      return { sent: false, reason: 'organic-skip' };
+    }
   }
 
   let settings = null;
@@ -387,7 +399,6 @@ export async function dispatchNaturalOfficeBanter(
   }
 
   const participants = pickBanterParticipants(bots.configured, 3);
-  const hour = wibHourNow();
   const timeSlot =
     hour >= 7 && hour < 11
       ? 'pagi (baru mulai jam kerja, ngopi, nyiapin fokus hari ini)'

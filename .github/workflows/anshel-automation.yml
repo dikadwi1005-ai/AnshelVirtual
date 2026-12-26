@@ -4,12 +4,8 @@ on:
   schedule:
     # Tiap 15 menit (Lead Hunter + Studio)
     - cron: '*/15 * * * *'
-    # Tiap jam (Auto Office dispatch + ringkasan sore WIB)
+    # Tiap jam (Auto Office dispatch + interaksi grup organik semau mereka)
     - cron: '0 * * * *'
-    # Obrolan natural antar bot di grup 3x sehari (Senin-Sabtu: 09:00, 12:30, 16:00 WIB)
-    - cron: '0 2 * * 1-6'
-    - cron: '30 5 * * 1-6'
-    - cron: '0 9 * * 1-6'
     # Senin-Jumat 09:00-16:40 WIB (02:00-09:40 UTC) tiap 20 menit - Draf Gemini terjadwal
     - cron: '*/20 2-9 * * 1-5'
   workflow_dispatch:
@@ -21,6 +17,7 @@ on:
         type: choice
         options:
           - office-banter
+          - office-banter-organic
           - all
           - automation-15m
           - auto-office-hourly
@@ -65,21 +62,22 @@ jobs:
           github.event.inputs.task == 'automation-15m'
         run: node scripts/run-office-cron.ts automation-15m
 
-      - name: Auto Office - Cek hasil kerja tiap jam & ringkasan sore
+      - name: Auto Office - Cek hasil kerja tiap jam & interaksi organik
         if: >-
           github.event.schedule == '0 * * * *' ||
           github.event.inputs.task == 'all' ||
           github.event.inputs.task == 'auto-office-hourly'
-        run: node scripts/run-office-cron.ts auto-office-hourly
+        run: |
+          node scripts/run-office-cron.ts auto-office-hourly
+          node scripts/run-office-cron.ts office-banter-organic
 
-      - name: Auto Office - Interaksi natural antar bot di grup (09:00, 12:30, 16:00 WIB)
-        if: >-
-          github.event.schedule == '0 2 * * 1-6' ||
-          github.event.schedule == '30 5 * * 1-6' ||
-          github.event.schedule == '0 9 * * 1-6' ||
-          github.event.inputs.task == 'all' ||
-          github.event.inputs.task == 'office-banter'
+      - name: Auto Office - Interaksi grup manual
+        if: github.event.inputs.task == 'office-banter'
         run: node scripts/run-office-cron.ts office-banter
+
+      - name: Auto Office - Interaksi grup organik manual
+        if: github.event.inputs.task == 'office-banter-organic'
+        run: node scripts/run-office-cron.ts office-banter-organic
 
       - name: Auto Office - Checkin manual
         if: github.event.inputs.task == 'auto-office-checkin'

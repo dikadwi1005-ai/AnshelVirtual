@@ -1,0 +1,64 @@
+name: Anshel Video Studio - Three.js 3D Generator (Galih)
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Topik video 3D Three.js'
+        required: true
+        default: 'Kenapa kantor virtual pakai tim AI bisa bikin kerjaan jauh lebih cepat'
+      voice:
+        description: 'Gender suara voice-over (male / female)'
+        required: false
+        default: 'male'
+        type: choice
+        options:
+          - male
+          - female
+
+permissions:
+  contents: read
+
+jobs:
+  render-3d-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_OPTIONS: '--dns-result-order=ipv4first'
+      DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKENS_JSON: ${{ secrets.TELEGRAM_BOT_TOKENS_JSON }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
+      VIDEO_TOPIC: ${{ github.event.inputs.topic }}
+      VIDEO_VOICE: ${{ github.event.inputs.voice || 'male' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install Node runtime deps & Playwright Chromium
+        run: |
+          npm ci --omit=dev
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Install Edge Neural TTS & verify FFmpeg
+        run: |
+          pip install --quiet edge-tts
+          ffmpeg -version | head -n 1
+
+      - name: Render Three.js 3D Video + Natural VO & Send to Telegram
+        run: node scripts/generate-threejs-video.mjs
+
+      - name: Upload rendered MP4 artifact for Hana publisher
+        uses: actions/upload-artifact@v4
+        with:
+          name: anshel-3d-video
+          path: |
+            dist-video/video.mp4
+            dist-video/metadata.json
+          retention-days: 7

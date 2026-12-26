@@ -1,0 +1,54 @@
+name: Anshel Social Publisher (Hana)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: 'ID rilis video yang disetujui Bos Dika'
+        required: true
+      artifact_run_id:
+        description: 'GitHub Actions Run ID dari render video'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      NODE_OPTIONS: '--dns-result-order=ipv4first'
+      DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
+      TELEGRAM_BOT_TOKENS_JSON: ${{ secrets.TELEGRAM_BOT_TOKENS_JSON }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
+      RELEASE_ID: ${{ github.event.inputs.release_id }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install runtime dependencies
+        run: npm ci --omit=dev
+
+      - name: Download rendered MP4 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: anshel-3d-video
+          run-id: ${{ github.event.inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dist-video
+
+      - name: Publish approved video to configured social platforms
+        run: node scripts/publish-social-video.mjs "$RELEASE_ID"
