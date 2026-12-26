@@ -1,0 +1,47 @@
+name: Anshel Virtual Office - Telegram Bot Poller
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: 'Durasi polling (detik)'
+        required: false
+        default: '270'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anshel-telegram-poller
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKENS_JSON: ${{ secrets.TELEGRAM_BOT_TOKENS_JSON }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
+      POLL_DURATION_MS: '270000'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install runtime dependencies
+        run: npm ci --omit=dev
+
+      - name: Run Telegram Virtual Office Poller
+        run: |
+          if [ -n "${{ github.event.inputs.duration_seconds }}" ]; then
+            export POLL_DURATION_MS=$(( ${{ github.event.inputs.duration_seconds }} * 1000 ))
+          fi
+          node scripts/run-telegram-poller.ts

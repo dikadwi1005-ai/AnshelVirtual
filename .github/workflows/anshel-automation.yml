@@ -1,4 +1,4 @@
-name: Anshel Native Automation (Pengganti n8n)
+name: Anshel Virtual Office - Telegram Automation
 
 on:
   schedule:
@@ -28,93 +28,56 @@ permissions:
   contents: read
 
 concurrency:
-  group: anshel-native-automation-${{ github.event.schedule || github.event.inputs.task || 'manual' }}
+  group: anshel-office-cron-${{ github.event.schedule || github.event.inputs.task || 'manual' }}
   cancel-in-progress: false
 
 jobs:
-  dispatch:
+  office-cron:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      API_URL: ${{ vars.ANSHEL_API_URL || 'https://anshel-virtual.vercel.app' }}
-      AUTOMATION_TOKEN: ${{ secrets.ANSHEL_AUTOMATION_TOKEN }}
+      DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKENS_JSON: ${{ secrets.TELEGRAM_BOT_TOKENS_JSON }}
+      TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
+      STUDIO_SCHEDULER_ENABLED: 'true'
+      STUDIO_SCHEDULER_USE_AUTO_OFFICE: 'true'
     steps:
-      - name: Periksa konfigurasi secret
-        id: check
-        run: |
-          if [ -z "$AUTOMATION_TOKEN" ]; then
-            echo "ANSHEL_AUTOMATION_TOKEN belum diatur di GitHub Secrets. Melewati eksekusi tanpa error."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install runtime dependencies
+        run: npm ci --omit=dev
 
       - name: Lead Hunter dan Studio (tiap 15 menit)
         if: >-
-          steps.check.outputs.configured == 'true' &&
-          (github.event.schedule == '*/15 * * * *' ||
-           github.event.inputs.task == 'all' ||
-           github.event.inputs.task == 'automation-15m')
-        run: |
-          set -euo pipefail
-          echo "-> POST /api/integrations/automation/run"
-          curl -fsS -m 55 -X POST "$API_URL/api/integrations/automation/run" \
-            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}'
-          echo ""
-          echo "-> POST /api/integrations/studio-tick (opsional)"
-          status=$(curl -sS -m 30 -o /tmp/studio.json -w '%{http_code}' -X POST "$API_URL/api/integrations/studio-tick" \
-            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}')
-          echo "studio-tick HTTP $status"
-          if [ "$status" != "200" ] && [ "$status" != "404" ]; then
-            cat /tmp/studio.json
-            exit 1
-          fi
+          github.event.schedule == '*/15 * * * *' ||
+          github.event.inputs.task == 'all' ||
+          github.event.inputs.task == 'automation-15m'
+        run: node scripts/run-office-cron.ts automation-15m
 
       - name: Auto Office - Cek hasil kerja tiap jam & ringkasan sore
         if: >-
-          steps.check.outputs.configured == 'true' &&
-          (github.event.schedule == '0 * * * *' ||
-           github.event.inputs.task == 'all' ||
-           github.event.inputs.task == 'auto-office-hourly')
-        run: |
-          set -euo pipefail
-          echo "-> POST /api/integrations/office-group/dispatch"
-          curl -fsS -m 45 -X POST "$API_URL/api/integrations/office-group/dispatch" \
-            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}'
-          echo ""
+          github.event.schedule == '0 * * * *' ||
+          github.event.inputs.task == 'all' ||
+          github.event.inputs.task == 'auto-office-hourly'
+        run: node scripts/run-office-cron.ts auto-office-hourly
 
       - name: Auto Office - Obrolan virtual siang (12:00 WIB)
         if: >-
-          steps.check.outputs.configured == 'true' &&
-          (github.event.schedule == '0 5 * * 1-5' ||
-           github.event.inputs.task == 'all' ||
-           github.event.inputs.task == 'auto-office-checkin')
-        run: |
-          set -euo pipefail
-          echo "-> POST /api/integrations/office-group/checkin"
-          curl -fsS -m 45 -X POST "$API_URL/api/integrations/office-group/checkin" \
-            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}'
-          echo ""
+          github.event.schedule == '0 5 * * 1-5' ||
+          github.event.inputs.task == 'all' ||
+          github.event.inputs.task == 'auto-office-checkin'
+        run: node scripts/run-office-cron.ts auto-office-checkin
 
       - name: Gemini Scheduled Draft Worker (maks 3 draf/hari)
         if: >-
-          steps.check.outputs.configured == 'true' &&
-          (github.event.schedule == '*/20 2-9 * * 1-5' ||
-           github.event.inputs.task == 'all' ||
-           github.event.inputs.task == 'gemini-scheduled-draft')
-        run: |
-          set -euo pipefail
-          echo "-> POST /api/integrations/worker/run-scheduled"
-          curl -fsS -m 55 -X POST "$API_URL/api/integrations/worker/run-scheduled" \
-            -H "Authorization: Bearer $AUTOMATION_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}'
-          echo ""
+          github.event.schedule == '*/20 2-9 * * 1-5' ||
+          github.event.inputs.task == 'all' ||
+          github.event.inputs.task == 'gemini-scheduled-draft'
+        run: node scripts/run-office-cron.ts gemini-scheduled-draft
