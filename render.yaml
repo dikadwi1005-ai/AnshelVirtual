@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: anshel-virtual
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: STUDIO_SCHEDULER_ENABLED
+        value: "true"
+      - key: STUDIO_SCHEDULER_USE_AUTO_OFFICE
+        value: "true"
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: WORKER_TOKEN
+        sync: false
+      - key: N8N_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKENS_JSON
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_USER_ID
+        sync: false

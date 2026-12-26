@@ -9,6 +9,7 @@
   "scripts": {
     "build": "node scripts/prepare-public.ts",
     "start": "node --env-file-if-exists=.env server/http.ts",
+    "start:prod": "node server/prod.ts",
     "worker": "node --env-file-if-exists=.env server/worker.ts",
     "test": "node --test",
     "setup": "node server/setup.ts",
