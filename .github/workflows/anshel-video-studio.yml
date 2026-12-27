@@ -1,12 +1,12 @@
-name: Anshel Video Studio - Pixar 3D Generator (Galih)
+name: Anshel Video Studio - Three.js 3D Animation (Galih)
 
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Topik cerita video animasi 3D Pixar gaya TinyFabelWorld'
+        description: 'Topik cerita video animasi 3D Three.js + Google AI Voice'
         required: true
-        default: 'Paket COD Bu Endang nyasar ke rumah tetangga yang pelit'
+        default: 'Paket COD Bu Endang nyasar ke rumah Pak RT yang pelit'
       voice:
         description: 'Suara Google AI Voice (male / female)'
         required: false
@@ -20,14 +20,13 @@ permissions:
   contents: read
 
 jobs:
-  render-pixar-video:
+  render-threejs-video:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
       NODE_OPTIONS: '--dns-result-order=ipv4first'
       DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
       TELEGRAM_BOT_TOKENS_JSON: ${{ secrets.TELEGRAM_BOT_TOKENS_JSON }}
       TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
       TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
@@ -46,8 +45,8 @@ jobs:
           npm ci --omit=dev
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
-      - name: Render Pixar 3D Video (FLUX.1 + Google AI Voice) & Send to Telegram
-        run: node scripts/generate-pixar-video.mjs
+      - name: Render Three.js 3D Animated Video + Google AI Voice & Send to Telegram
+        run: node scripts/generate-threejs-video.mjs
 
       - name: Upload rendered MP4 artifact for Hana publisher
         uses: actions/upload-artifact@v4

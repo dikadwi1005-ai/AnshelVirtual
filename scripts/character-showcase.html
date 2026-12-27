@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html, body { margin: 0; padding: 0; width: 1440px; height: 820px; overflow: hidden; background: #dbeafe; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from '/RoomEnvironment.js';
+import { createPixarCharacter } from '/pixar-character-rig.mjs';
+
+const W = 1440;
+const H = 820;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.96;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.30;
+
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = 4;
+bgCanvas.height = 512;
+const bctx = bgCanvas.getContext('2d');
+const grad = bctx.createLinearGradient(0, 0, 0, 512);
+grad.addColorStop(0, '#7dd3fc');
+grad.addColorStop(0.55, '#e0f2fe');
+grad.addColorStop(1, '#fef3c7');
+bctx.fillStyle = grad;
+bctx.fillRect(0, 0, 4, 512);
+const bgTex = new THREE.CanvasTexture(bgCanvas);
+bgTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = bgTex;
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 80);
+camera.position.set(0, 1.72, 8.9);
+camera.lookAt(0, 1.38, 0);
+
+const hemi = new THREE.HemisphereLight('#fffaf0', '#d6b49c', 0.55);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight('#fff7ed', 1.85);
+sun.position.set(-4.5, 7.5, 6.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const rim = new THREE.DirectionalLight('#bae6fd', 0.75);
+rim.position.set(5.5, 4.0, -4.0);
+scene.add(rim);
+
+const floor = new THREE.Mesh(
+  new THREE.CylinderGeometry(9.5, 9.5, 0.2, 64),
+  new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.85 })
+);
+floor.position.y = -0.1;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const cast = [
+  {
+    x: -3.05,
+    rotY: 0.22,
+    pose: { expression: 'happy', wave: true, t: 0.4 },
+    opts: {
+      gender: 'male',
+      hairStyle: 'comma_hair',
+      skinHex: '#e6b18a',
+      outfitHex: '#f97316',
+      outfitPattern: 'jacket',
+      outfitAccent: '#fef08a',
+      pantsHex: '#334155',
+      hairHex: '#1c1917',
+    },
+  },
+  {
+    x: -1.82,
+    rotY: 0.12,
+    pose: { expression: 'happy', talking: 0.5, t: 0.2 },
+    opts: {
+      gender: 'female',
+      hairStyle: 'long_wave',
+      skinHex: '#edbda0',
+      outfitHex: '#e11d48',
+      outfitPattern: 'blazer',
+      outfitAccent: '#fff1f2',
+      pantsHex: '#1e293b',
+      hairHex: '#2c1810',
+    },
+  },
+  {
+    x: -0.60,
+    rotY: 0.05,
+    pose: { expression: 'happy', t: 0.6 },
+    opts: {
+      gender: 'female',
+      hairStyle: 'bob_cut',
+      glasses: true,
+      skinHex: '#f0c4a8',
+      outfitHex: '#0d9488',
+      outfitPattern: 'hoodie',
+      outfitAccent: '#fef9c3',
+      pantsHex: '#334155',
+      hairHex: '#3b2114',
+    },
+  },
+  {
+    x: 0.62,
+    rotY: -0.05,
+    pose: { expression: 'shock', t: 0.7 },
+    opts: {
+      gender: 'female',
+      hijabHex: '#f5f5f4',
+      skinHex: '#e4ad87',
+      outfitHex: '#881337',
+      outfitPattern: 'floral',
+      outfitAccent: '#fda4af',
+      pantsHex: '#4c0519',
+      shoeHex: '#fef3c7',
+    },
+  },
+  {
+    x: 1.88,
+    rotY: -0.14,
+    pose: { expression: 'annoyed', t: 0.3 },
+    opts: {
+      gender: 'male',
+      bodyBuild: 'chubby',
+      hairStyle: 'bapak_part',
+      mustache: true,
+      glasses: true,
+      skinHex: '#dca27a',
+      outfitHex: '#78350f',
+      outfitPattern: 'batik',
+      outfitAccent: '#fbbf24',
+      pantsHex: '#1c1917',
+      shoeHex: '#292524',
+      hairHex: '#27272a',
+    },
+  },
+  {
+    x: 3.05,
+    rotY: -0.22,
+    pose: { expression: 'happy', wave: true, t: 0.9 },
+    opts: {
+      gender: 'male',
+      bodyBuild: 'kid',
+      hairStyle: 'modern_quiff',
+      capHex: '#2563eb',
+      skinHex: '#eab690',
+      outfitHex: '#0284c7',
+      outfitPattern: 'striped',
+      outfitAccent: '#ffffff',
+      pantsHex: '#1e3a8a',
+      shoeHex: '#ef4444',
+      hairHex: '#1c1917',
+    },
+  },
+];
+
+for (const item of cast) {
+  const ch = createPixarCharacter(THREE, item.opts);
+  ch.root.position.set(item.x, 0, 0);
+  ch.root.rotation.y = item.rotY;
+  ch.setPose(item.pose);
+  scene.add(ch.root);
+}
+
+renderer.render(scene, camera);
+</script>
+</body>
+</html>
