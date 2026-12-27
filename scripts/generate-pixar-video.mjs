@@ -29,18 +29,35 @@ const FLUX_SPACE = 'https://black-forest-labs-flux-1-schnell.hf.space';
 
 await mkdir(outDir, { recursive: true });
 
-async function geminiPost(model, body, timeoutMs = 45_000) {
-  const res = await fetch(`${GEMINI_BASE}${model}:generateContent?key=${geminiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error(`Gemini ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
+async function geminiPost(modelOrList, body, timeoutMs = 45_000) {
+  const models = Array.isArray(modelOrList) ? modelOrList : [modelOrList];
+  let lastErr;
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(`${GEMINI_BASE}${model}:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          const err = new Error(`Gemini ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
+          if (res.status === 503 && attempt === 1) {
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+          throw err;
+        }
+        return data;
+      } catch (err) {
+        lastErr = err;
+        console.warn(`[gemini] ${model} attempt ${attempt} failed:`, err instanceof Error ? err.message : String(err));
+      }
+    }
   }
-  return data;
+  throw lastErr || new Error('Semua model Gemini gagal merespons.');
 }
 
 function extractText(data) {
@@ -67,7 +84,7 @@ async function generatePixarStory(videoTopic) {
     '{"title":"Judul viral maks 65 karakter","caption":"Caption lucu 1-2 kalimat + 4 hashtag (#aivideo #animasi #shorts)","characterStyle":"...","scenes":[{"narration":"...","sceneVisual":"...","motion":"zoom-in"}]}',
   ].join('\n');
 
-  const data = await geminiPost('gemini-3.5-flash-lite', {
+  const data = await geminiPost(['gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'], {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.85,
