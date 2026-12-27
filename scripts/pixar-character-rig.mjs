@@ -1088,6 +1088,19 @@ export function createPixarCharacter(THREE, opts = {}) {
       leftArm.elbow.rotation.set(-0.18, 0, 0.92);
       rightArm.shoulder.rotation.set(0.08, 0, 0.48);
       rightArm.elbow.rotation.set(-0.18, 0, -0.92);
+    } else if (pose === 'check_phone') {
+      // Looking down at smartphone held in front
+      rightArm.shoulder.rotation.set(-0.82, -0.25, 0.14);
+      rightArm.elbow.rotation.set(-0.98, 0, -0.20);
+      leftArm.shoulder.rotation.set(-0.22, 0.1, -0.14);
+      leftArm.elbow.rotation.set(-0.45, 0, 0.08);
+      headGroup.rotation.x = 0.22;
+    } else if (pose === 'hold_item') {
+      // Right hand raised holding coffee / money / pan / broom
+      rightArm.shoulder.rotation.set(-0.95 + Math.sin(t * 5) * 0.1, -0.12, 0.12);
+      rightArm.elbow.rotation.set(-0.65, 0, -0.10);
+      leftArm.shoulder.rotation.set(0.05, 0, -0.18);
+      leftArm.elbow.rotation.set(-0.25, 0, 0.08);
     } else if (pose === 'explain') {
       // Animated storytelling hand gestures
       const g1 = Math.sin(t * 6.5) * 0.24;

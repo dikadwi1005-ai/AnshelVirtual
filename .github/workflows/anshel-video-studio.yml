@@ -22,7 +22,7 @@ permissions:
 jobs:
   render-threejs-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     env:
       NODE_OPTIONS: '--dns-result-order=ipv4first'
       DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}

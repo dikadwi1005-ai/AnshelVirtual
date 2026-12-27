@@ -18,7 +18,6 @@ const topic = (
   env.VIDEO_TOPIC ||
   'Paket COD Bu Endang nyasar ke rumah Pak RT yang pelit'
 ).trim();
-const voiceGender = (env.VIDEO_VOICE || 'male').toLowerCase() === 'female' ? 'female' : 'male';
 const skipTelegram = env.SKIP_TELEGRAM === '1';
 
 const outDir = resolve('dist-video');
@@ -26,7 +25,7 @@ const RENDER_W = 540;
 const RENDER_H = 960;
 const OUT_W = 720;
 const OUT_H = 1280;
-const RENDER_FPS = 15;
+const RENDER_FPS = 12;
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
 await mkdir(outDir, { recursive: true });
@@ -45,7 +44,7 @@ function findChromeBinary() {
   throw new Error('Chrome/Chromium binary tidak ditemukan di sistem.');
 }
 
-async function geminiPost(modelOrList, body, timeoutMs = 45_000) {
+async function geminiPost(modelOrList, body, timeoutMs = 50_000) {
   const models = Array.isArray(modelOrList) ? modelOrList : [modelOrList];
   let lastErr;
   for (const model of models) {
@@ -85,98 +84,126 @@ function extractText(data) {
     .trim();
 }
 
-async function generateThreeJsStory(videoTopic) {
+async function generateEpisodeScript(videoTopic) {
   const prompt = [
-    'Kamu adalah sutradara animasi 3D pendek Indonesia bergaya komedi keseharian (seperti @TinyFabelWorld di YouTube Shorts).',
+    'Kamu adalah penulis & sutradara film animasi 3D pendek Indonesia berdurasi ~55-65 detik bergaya @kisah.seatap / @TinyFabelWorld di YouTube Shorts.',
     `Topik cerita: "${videoTopic}".`,
     '',
-    'ATURAN KETAT:',
-    '1. Tentukan `setting`: pilih salah satu dari "neighborhood" (teras rumah/komplek Indonesia cerah), "office" (ruang kantor modern cerah), atau "cafe" (warung/kafe santai cerah).',
-    '2. Tentukan `cast`: TEPAT 3 karakter yang cocok dengan cerita (2 tokoh utama + 1 tokoh pendukung/tetangga/kurir/teman biar ramai!). Setiap karakter punya:',
-    '   - `id` (string pendek huruf kecil, misal "galih", "bu_endang", "pak_rt")',
-    '   - `name` (nama panggilan)',
+    'ATURAN KETAT (WAJIB IKUTI AGAR CERITA NYAMBUNG, SERU, DAN BERDURASI ~55-65 DETIK):',
+    '1. Buat TEPAT 3 karakter (`cast`) yang relevan dengan cerita:',
+    '   - `id` (huruf kecil tanpa spasi, misal "bu_endang", "pak_rt", "joko")',
+    '   - `name` (nama panggilan pendek, misal "Bu Endang", "Pak RT", "Joko")',
     '   - `gender`: "male" atau "female"',
-    '   - `hairStyle`: pilih dari "comma_hair", "modern_quiff", "bapak_part", "short_neat" (untuk male) atau "long_wave", "bob_cut", "high_ponytail", "hijab_modern" (untuk female)',
+    '   - `voiceName`: pilih suara Google AI yang cocok & berbeda: "Charon" (bapak-bapak/dewasa), "Fenrir" (cowok muda/kurir), "Kore" (cewek ceria/ibu), "Aoede" (cewek hangat/santai)',
+    '   - `hairStyle`: "comma_hair", "modern_quiff", "bapak_part", "short_neat" (male) atau "long_wave", "bob_cut", "high_ponytail", "hijab_modern" (female)',
     '   - `bodyBuild`: "slim", "average", "chubby", atau "kid"',
-    '   - `skinHex`: warna kulit hangat Indonesia (misal "#e6b18a", "#edbda0", "#dca27a")',
-    '   - `outfitHex`: warna baju cerah kontras (hex)',
-    '   - `outfitPattern`: pilih dari "jacket", "blazer", "hoodie", "floral", "batik", "striped", "solid"',
-    '   - `outfitAccent`: warna aksen hex',
-    '   - `pantsHex`: warna celana hex',
-    '   - `hairHex`: warna rambut gelap natural (misal "#1c1917", "#2c1810", "#3b2114")',
-    '   - `hijabHex`: string hex jika `hairStyle === "hijab_modern"`, selain itu null',
-    '   - `glasses`: boolean, `mustache`: boolean (khusus bapak-bapak), `capHex`: string hex atau null',
-    '3. Buat TEPAT 5 adegan berurutan (Hook -> Kejadian -> Reaksi Kocak -> Eskalasi -> Plot Twist Ending).',
-    '4. Setiap adegan WAJIB punya aksi berbeda agar video DINAMIS:',
-    '   - `narration`: bahasa Indonesia lisan yang SANGAT NATURAL, kocak, santai seperti bercerita ke teman (10-15 kata per adegan, total 20-26 detik). JANGAN pakai tanda kurung aksi atau label nama.',
-    '   - `speakerId`: salah satu `id` dari `cast` yang sedang bicara/beraksi.',
+    '   - `skinHex`, `outfitHex`, `outfitAccent`, `pantsHex`, `hairHex`: kode hex 6 digit yang cerah & kontras',
+    '   - `outfitPattern`: "jacket", "blazer", "hoodie", "floral", "batik", "striped", atau "solid"',
+    '   - `hijabHex`: kode hex jika `hairStyle === "hijab_modern"`, selain itu null',
+    '   - `glasses`: boolean, `mustache`: boolean (khusus bapak-bapak), `capHex`: hex atau null',
+    '',
+    '2. Buat TEPAT 9 adegan (`scenes`) dengan alur cerita LENGKAP & NYAMBUNG (55-65 detik total!):',
+    '   - Adegan 1: Hook kuat di lokasi pertama (1 karakter atau 2 karakter).',
+    '   - Adegan 2: Setup situasi di lokasi BERBEDA (misal pindah dari dapur/ruang tamu ke teras depan!).',
+    '   - Adegan 3: Kejadian pemicu (dialog karakter pertama!).',
+    '   - Adegan 4: Reaksi & kesalahpahaman (dialog karakter kedua!).',
+    '   - Adegan 5: Eskalasi konflik kocak (narasi atau dialog karakter ketiga!).',
+    '   - Adegan 6: Debat / interaksi makin panas (shot-reverse-shot!).',
+    '   - Adegan 7: Momen klimaks / plot twist tak terduga!',
+    '   - Adegan 8: Reaksi kocak setelah plot twist terbongkar.',
+    '   - Adegan 9: Punchline penutup + pertanyaan santai ke penonton biar komen.',
+    '',
+    '3. Setiap adegan WAJIB punya field:',
+    '   - `location`: pilih lokasi yang BENAR-BENAR COCOK dengan isi adegan! Pilih dari: "living_room", "kitchen", "front_porch", "street_warung", "office", "bedroom". Ganti lokasi antar adegan saat cerita berpindah tempat!',
+    '   - `presentIds`: array berisi 1 atau 2 `id` dari `cast` yang BENAR-BENAR ADA di adegan itu (JANGAN taruh 3 orang sekaligus kecuali `shotType === "wide_establishing"`!).',
+    '   - `speakerId`: `id` karakter utama yang sedang bicara/beraksi di adegan itu (WAJIB ada di dalam `presentIds`).',
+    '   - `voiceSpeaker`: "Narator" jika adegan ini dinarasikan, ATAU `id` karakter (sama dengan `speakerId`) jika adegan ini adalah DIALOG LANGSUNG karakter tersebut! Campurkan narasi (~4 adegan) dan dialog langsung antar karakter (~5 adegan) biar ceritanya hidup!',
+    '   - `text`: kalimat bahasa Indonesia lisan yang SANGAT NATURAL, kocak, mengalir (14-20 kata per adegan — JANGAN pakai tanda kurung aksi atau nama pembicara di dalam teks!).',
+    '   - `shotType`: "solo_medium" (jika `presentIds.length === 1`), atau jika 2 orang pilih dari: "two_shot_faceoff", "ots_speaker", "closeup_speaker", "wide_establishing".',
+    '   - `action`: pilih yang COCOK dengan kalimat `text`: "walk_in", "handover", "check_phone", "cooking", "shock_recoil", "argue_point", "explain_chat", "celebrate", "run_away".',
     '   - `expression`: "happy", "shock", atau "annoyed".',
-    '   - `choreography`: pilih BERBEDA tiap adegan dari: "walk_in" (jalan masuk frame bawa barang), "handover" (serahkan barang/ngobrol dekat), "shock_recoil" (lompat kaget mundur + tanda seru!), "argue_point" (debat tunjuk-tunjuk + emosi), "explain_chat" (menjelaskan antusias), "run_away" (kabur lari di ending!).',
-    '   - `camera`: "tracking_walk", "two_shot", "closeup_speaker", "dramatic_zoom", atau "wide_reveal".',
-    '   - `prop`: "package", "coffee", "phone", atau "none".',
-    '5. Balas HANYA JSON valid:',
-    '{"title":"Judul viral maks 65 karakter","caption":"Caption lucu 1-2 kalimat + 4 hashtag (#animasi3d #komedi #shorts #threejs)","setting":"neighborhood","cast":[...],"scenes":[...]}',
+    '   - `prop`: properti yang BENAR-BENAR dipegang karakter di adegan ini: "package", "phone", "coffee", "pan", "money", "broom", atau "none".',
+    '',
+    '4. Balas HANYA JSON valid:',
+    '{"title":"Judul viral maks 65 karakter","caption":"Caption lucu + ajakan komen + 4 hashtag (#ceritakeluarga #animasi3d #komedi #shorts)","cast":[...],"scenes":[...]}',
   ].join('\n');
 
   const data = await geminiPost(['gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'], {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.85,
-      maxOutputTokens: 2800,
+      maxOutputTokens: 4096,
       responseMimeType: 'application/json',
     },
   });
 
   const parsed = JSON.parse(extractText(data));
-  if (!parsed?.title || !Array.isArray(parsed.cast) || parsed.cast.length < 2 || !Array.isArray(parsed.scenes)) {
-    throw new Error('Format skrip cerita Three.js tidak valid.');
+  if (!parsed?.title || !Array.isArray(parsed.cast) || parsed.cast.length < 2 || !Array.isArray(parsed.scenes) || parsed.scenes.length < 6) {
+    throw new Error('Format episode Three.js dari Gemini tidak valid.');
   }
 
-  const cast = parsed.cast.slice(0, 3).map((c, idx) => ({
-    id: String(c.id || `char_${idx}`),
-    name: String(c.name || `Karakter ${idx + 1}`),
-    gender: c.gender === 'female' ? 'female' : 'male',
-    hairStyle: c.hairStyle || (c.gender === 'female' ? 'long_wave' : 'comma_hair'),
-    bodyBuild: ['slim', 'average', 'chubby', 'kid'].includes(c.bodyBuild) ? c.bodyBuild : 'average',
-    skinHex: /^#[0-9a-fA-F]{6}$/.test(String(c.skinHex || '')) ? c.skinHex : '#e8b590',
-    outfitHex: /^#[0-9a-fA-F]{6}$/.test(String(c.outfitHex || '')) ? c.outfitHex : idx === 0 ? '#f97316' : '#e11d48',
-    outfitPattern: ['jacket', 'blazer', 'hoodie', 'floral', 'batik', 'striped', 'solid'].includes(c.outfitPattern)
-      ? c.outfitPattern
-      : 'solid',
-    outfitAccent: /^#[0-9a-fA-F]{6}$/.test(String(c.outfitAccent || '')) ? c.outfitAccent : '#fef08a',
-    pantsHex: /^#[0-9a-fA-F]{6}$/.test(String(c.pantsHex || '')) ? c.pantsHex : '#1e293b',
-    shoeHex: /^#[0-9a-fA-F]{6}$/.test(String(c.shoeHex || '')) ? c.shoeHex : '#ffffff',
-    hairHex: /^#[0-9a-fA-F]{6}$/.test(String(c.hairHex || '')) ? c.hairHex : '#1c1917',
-    hijabHex:
-      c.hairStyle === 'hijab_modern' || /^#[0-9a-fA-F]{6}$/.test(String(c.hijabHex || ''))
-        ? /^#[0-9a-fA-F]{6}$/.test(String(c.hijabHex || ''))
-          ? c.hijabHex
-          : '#f5f5f4'
-        : null,
-    glasses: Boolean(c.glasses),
-    mustache: Boolean(c.mustache) && c.gender !== 'female',
-    capHex: /^#[0-9a-fA-F]{6}$/.test(String(c.capHex || '')) ? c.capHex : null,
-  }));
+  const validVoices = ['Puck', 'Charon', 'Fenrir', 'Kore', 'Aoede'];
+  const cast = parsed.cast.slice(0, 3).map((c, idx) => {
+    const gender = c.gender === 'female' ? 'female' : 'male';
+    const defaultVoice = gender === 'female' ? (idx % 2 === 0 ? 'Kore' : 'Aoede') : idx === 0 ? 'Charon' : 'Fenrir';
+    return {
+      id: String(c.id || `char_${idx}`).replace(/[^a-zA-Z0-9_]/g, '') || `char_${idx}`,
+      name: String(c.name || `Karakter ${idx + 1}`).slice(0, 24),
+      gender,
+      voiceName: validVoices.includes(c.voiceName) ? c.voiceName : defaultVoice,
+      hairStyle: c.hairStyle || (gender === 'female' ? 'long_wave' : 'comma_hair'),
+      bodyBuild: ['slim', 'average', 'chubby', 'kid'].includes(c.bodyBuild) ? c.bodyBuild : 'average',
+      skinHex: /^#[0-9a-fA-F]{6}$/.test(String(c.skinHex || '')) ? c.skinHex : '#e8b590',
+      outfitHex: /^#[0-9a-fA-F]{6}$/.test(String(c.outfitHex || '')) ? c.outfitHex : idx === 0 ? '#f97316' : idx === 1 ? '#e11d48' : '#0284c7',
+      outfitPattern: ['jacket', 'blazer', 'hoodie', 'floral', 'batik', 'striped', 'solid'].includes(c.outfitPattern)
+        ? c.outfitPattern
+        : 'solid',
+      outfitAccent: /^#[0-9a-fA-F]{6}$/.test(String(c.outfitAccent || '')) ? c.outfitAccent : '#fef08a',
+      pantsHex: /^#[0-9a-fA-F]{6}$/.test(String(c.pantsHex || '')) ? c.pantsHex : '#1e293b',
+      shoeHex: /^#[0-9a-fA-F]{6}$/.test(String(c.shoeHex || '')) ? c.shoeHex : '#ffffff',
+      hairHex: /^#[0-9a-fA-F]{6}$/.test(String(c.hairHex || '')) ? c.hairHex : '#1c1917',
+      hijabHex:
+        c.hairStyle === 'hijab_modern' || /^#[0-9a-fA-F]{6}$/.test(String(c.hijabHex || ''))
+          ? /^#[0-9a-fA-F]{6}$/.test(String(c.hijabHex || ''))
+            ? c.hijabHex
+            : '#f5f5f4'
+          : null,
+      glasses: Boolean(c.glasses),
+      mustache: Boolean(c.mustache) && gender !== 'female',
+      capHex: /^#[0-9a-fA-F]{6}$/.test(String(c.capHex || '')) ? c.capHex : null,
+    };
+  });
 
-  const defaultChoreo = ['walk_in', 'handover', 'shock_recoil', 'argue_point', 'run_away'];
-  const defaultCams = ['tracking_walk', 'two_shot', 'dramatic_zoom', 'closeup_speaker', 'wide_reveal'];
-  const validChoreo = ['walk_in', 'handover', 'shock_recoil', 'argue_point', 'explain_chat', 'run_away'];
-  const validCams = ['tracking_walk', 'two_shot', 'closeup_speaker', 'dramatic_zoom', 'wide_reveal'];
   const validIds = new Set(cast.map((c) => c.id));
+  const validLocs = ['living_room', 'kitchen', 'front_porch', 'street_warung', 'office', 'bedroom'];
+  const validShots = ['solo_medium', 'two_shot_faceoff', 'ots_speaker', 'closeup_speaker', 'wide_establishing'];
+  const validActions = ['walk_in', 'handover', 'check_phone', 'cooking', 'shock_recoil', 'argue_point', 'explain_chat', 'celebrate', 'run_away'];
+  const validProps = ['package', 'phone', 'coffee', 'pan', 'money', 'broom', 'none'];
 
-  const scenes = parsed.scenes.slice(0, 5).map((s, i) => ({
-    narration: String(s.narration || '').replace(/\([^)]*\)/g, '').trim().slice(0, 220),
-    speakerId: validIds.has(s.speakerId) ? s.speakerId : cast[i % cast.length].id,
-    expression: ['happy', 'shock', 'annoyed'].includes(s.expression) ? s.expression : 'happy',
-    choreography: validChoreo.includes(s.choreography) ? s.choreography : defaultChoreo[i % 5],
-    camera: validCams.includes(s.camera) ? s.camera : defaultCams[i % 5],
-    prop: ['package', 'coffee', 'phone', 'none'].includes(s.prop) ? s.prop : 'none',
-  }));
+  const scenes = parsed.scenes.slice(0, 9).map((s, i) => {
+    const rawPresent = Array.isArray(s.presentIds) ? s.presentIds.filter((id) => validIds.has(id)) : [];
+    const speakerId = validIds.has(s.speakerId) ? s.speakerId : rawPresent[0] || cast[i % cast.length].id;
+    const presentIds = Array.from(new Set([speakerId, ...rawPresent])).slice(0, 2);
+    const voiceSpeaker = s.voiceSpeaker === 'Narator' || !validIds.has(s.voiceSpeaker) ? 'Narator' : s.voiceSpeaker;
+    const rawShot = validShots.includes(s.shotType) ? s.shotType : presentIds.length === 1 ? 'solo_medium' : 'two_shot_faceoff';
+    const shotType = presentIds.length === 1 ? 'solo_medium' : rawShot === 'solo_medium' ? 'two_shot_faceoff' : rawShot;
+
+    return {
+      location: validLocs.includes(s.location) ? s.location : 'front_porch',
+      presentIds,
+      speakerId,
+      voiceSpeaker,
+      text: String(s.text || s.narration || '').replace(/\([^)]*\)/g, '').replace(/^[^:]{1,18}:\s*/, '').trim().slice(0, 260),
+      shotType,
+      action: validActions.includes(s.action) ? s.action : 'explain_chat',
+      expression: ['happy', 'shock', 'annoyed'].includes(s.expression) ? s.expression : 'happy',
+      prop: validProps.includes(s.prop) ? s.prop : 'none',
+    };
+  });
 
   return {
     title: String(parsed.title).trim().slice(0, 95),
-    caption: String(parsed.caption || parsed.title).trim().slice(0, 600),
-    setting: ['neighborhood', 'office', 'cafe'].includes(parsed.setting) ? parsed.setting : 'neighborhood',
+    caption: String(parsed.caption || parsed.title).trim().slice(0, 650),
     cast,
     scenes,
   };
@@ -202,11 +229,119 @@ function pcmToWavBuffer(pcmBuf, sampleRate = 24000, channels = 1, bitsPerSample 
   return Buffer.concat([header, pcmBuf]);
 }
 
-async function synthesizeGoogleAiVoice(fullText, sandbox) {
-  const voiceName = voiceGender === 'female' ? 'Kore' : 'Puck';
+/**
+ * Computes exact per-frame audio loudness envelope (0..1) from a 16-bit PCM WAV file
+ * so character lip-sync matches the REAL spoken syllables & pauses!
+ */
+function extractAudioEnvelope(wavBuf, fps) {
+  // Locate 'data' chunk
+  let dataOffset = 44;
+  let sampleRate = 24000;
+  if (wavBuf.subarray(0, 4).toString('ascii') === 'RIFF') {
+    sampleRate = wavBuf.readUInt32LE(24) || 24000;
+    for (let off = 12; off < Math.min(wavBuf.length - 8, 512); ) {
+      const id = wavBuf.subarray(off, off + 4).toString('ascii');
+      const sz = wavBuf.readUInt32LE(off + 4);
+      if (id === 'data') {
+        dataOffset = off + 8;
+        break;
+      }
+      off += 8 + sz;
+    }
+  }
+  const pcmBytes = wavBuf.length - dataOffset;
+  const totalSamples = Math.floor(pcmBytes / 2);
+  const samplesPerFrame = Math.max(1, Math.floor(sampleRate / fps));
+  const totalFrames = Math.ceil(totalSamples / samplesPerFrame);
+  const envArr = [];
+
+  for (let f = 0; f < totalFrames; f++) {
+    const start = dataOffset + f * samplesPerFrame * 2;
+    const end = Math.min(wavBuf.length - 2, start + samplesPerFrame * 2);
+    let sumSq = 0;
+    let count = 0;
+    for (let p = start; p < end; p += 8) {
+      const s = wavBuf.readInt16LE(p) / 32768;
+      sumSq += s * s;
+      count++;
+    }
+    const rms = count > 0 ? Math.sqrt(sumSq / count) : 0;
+    envArr.push(Number(Math.min(1, rms * 5.2).toFixed(2)));
+  }
+  return envArr;
+}
+
+/**
+ * Synthesizes multi-speaker Google AI Voice dialogue + narration in ONE single Gemini 3.8 Flash TTS call!
+ */
+async function synthesizeMultiSpeakerVoice(story, sandbox) {
+  const usedSpeakers = new Set(story.scenes.map((s) => s.voiceSpeaker));
+  const speakerConfigs = [];
+  if (usedSpeakers.has('Narator')) {
+    speakerConfigs.push({ speaker: 'Narator', voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } });
+  }
+  for (const c of story.cast) {
+    if (usedSpeakers.has(c.id)) {
+      speakerConfigs.push({ speaker: c.id, voiceConfig: { prebuiltVoiceConfig: { voiceName: c.voiceName } } });
+    }
+  }
+
+  const parts = story.scenes.map((s) => ({
+    text: s.text,
+    speech_metadata: { speaker: s.voiceSpeaker },
+  }));
+
   const models = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
   let lastErr;
 
+  // Attempt 1: Native Multi-Speaker (different voice for Narator + each character!)
+  if (speakerConfigs.length >= 2) {
+    for (const model of models) {
+      try {
+        const res = await fetch(`${GEMINI_BASE}${model}:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                multiSpeakerVoiceConfig: {
+                  speakerVoiceConfigs: speakerConfigs,
+                },
+              },
+            },
+          }),
+          signal: AbortSignal.timeout(120_000),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(`Multi-TTS ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
+        const part = data?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data);
+        if (!part) throw new Error(`Multi-TTS ${model} tidak mengembalikan audio.`);
+        const rawBuf = Buffer.from(part.inlineData.data, 'base64');
+        const mime = String(part.inlineData.mimeType || '');
+        const wavBuf = mime.includes('wav') || rawBuf.subarray(0, 4).toString('ascii') === 'RIFF'
+          ? rawBuf
+          : pcmToWavBuffer(rawBuf, 24000, 1, 16);
+        const wavPath = join(sandbox, 'voice.wav');
+        await writeFile(wavPath, wavBuf);
+
+        const { stdout } = await execFileAsync('ffprobe', [
+          '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', wavPath,
+        ]);
+        const duration = Math.max(12, Number.parseFloat(stdout.trim()) || 45);
+        const envelope = extractAudioEnvelope(wavBuf, RENDER_FPS);
+        console.log(`[tts] Multi-Speaker Google AI Voice (${model}, ${speakerConfigs.length} suara) sukses: ${duration.toFixed(1)}s`);
+        return { wavPath, duration, model, multiSpeaker: true, envelope };
+      } catch (err) {
+        lastErr = err;
+        console.warn(`[tts] Multi-speaker ${model} gagal:`, err instanceof Error ? err.message : String(err));
+      }
+    }
+  }
+
+  // Fallback: Single storyteller voice if multi-speaker hits a transient error
+  const fullText = story.scenes.map((s) => s.text).join(' ... ');
   for (const model of models) {
     try {
       const res = await fetch(`${GEMINI_BASE}${model}:generateContent?key=${geminiKey}`, {
@@ -216,19 +351,13 @@ async function synthesizeGoogleAiVoice(fullText, sandbox) {
           contents: [{ parts: [{ text: fullText }] }],
           generationConfig: {
             responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName },
-              },
-            },
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } },
           },
         }),
-        signal: AbortSignal.timeout(90_000),
+        signal: AbortSignal.timeout(120_000),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        throw new Error(`TTS ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
-      }
+      if (!res.ok) throw new Error(`TTS ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
       const part = data?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data);
       if (!part) throw new Error(`TTS ${model} tidak mengembalikan audio.`);
       const rawBuf = Buffer.from(part.inlineData.data, 'base64');
@@ -240,31 +369,28 @@ async function synthesizeGoogleAiVoice(fullText, sandbox) {
       await writeFile(wavPath, wavBuf);
 
       const { stdout } = await execFileAsync('ffprobe', [
-        '-v', 'error',
-        '-show_entries', 'format=duration',
-        '-of', 'default=noprint_wrappers=1:nokey=1',
-        wavPath,
+        '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', wavPath,
       ]);
-      const duration = Math.max(8, Number.parseFloat(stdout.trim()) || 20);
-      console.log(`[tts] Google AI Voice (${model}, ${voiceName}) sukses: ${duration.toFixed(1)}s`);
-      return { wavPath, duration, model, voiceName };
+      const duration = Math.max(12, Number.parseFloat(stdout.trim()) || 45);
+      const envelope = extractAudioEnvelope(wavBuf, RENDER_FPS);
+      console.log(`[tts] Google AI Voice fallback (${model}, Puck) sukses: ${duration.toFixed(1)}s`);
+      return { wavPath, duration, model, multiSpeaker: false, envelope };
     } catch (err) {
       lastErr = err;
-      console.warn(`[tts] ${model} failed:`, err instanceof Error ? err.message : String(err));
     }
   }
   throw lastErr || new Error('Google AI Voice TTS gagal.');
 }
 
-function buildStageHtml(story, timeline, totalDuration) {
+function buildStageHtml(story, timeline, totalDuration, audioEnvelope) {
   const payload = JSON.stringify({
-    setting: story.setting,
     cast: story.cast,
     timeline,
     totalDuration,
     fps: RENDER_FPS,
     w: RENDER_W,
     h: RENDER_H,
+    audioEnvelope,
   });
 
   return `<!doctype html>
@@ -291,7 +417,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createPixarCharacter } from '/pixar-character-rig.mjs';
 
 const DATA = ${payload};
-const { w: W, h: H, fps: FPS, totalDuration, cast, timeline, setting } = DATA;
+const { w: W, h: H, fps: FPS, totalDuration, cast, timeline, audioEnvelope } = DATA;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H, false);
@@ -308,38 +434,37 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.30;
 
-// Bright sunlit Indonesian sky gradient
-const bgCanvas = document.createElement('canvas');
-bgCanvas.width = 4;
-bgCanvas.height = 512;
-const bctx = bgCanvas.getContext('2d');
-const grad = bctx.createLinearGradient(0, 0, 0, 512);
-if (setting === 'office') {
-  grad.addColorStop(0, '#bae6fd');
-  grad.addColorStop(0.55, '#f0f9ff');
-  grad.addColorStop(1, '#e2e8f0');
-} else {
-  grad.addColorStop(0, '#38bdf8');
-  grad.addColorStop(0.52, '#bae6fd');
-  grad.addColorStop(1, '#fef3c7');
+function makeSkyTexture(topHex, midHex, botHex) {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, topHex);
+  g.addColorStop(0.55, midHex);
+  g.addColorStop(1, botHex);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
-bctx.fillStyle = grad;
-bctx.fillRect(0, 0, 4, 512);
-const bgTex = new THREE.CanvasTexture(bgCanvas);
-bgTex.colorSpace = THREE.SRGBColorSpace;
-scene.background = bgTex;
+
+const skyOutdoor = makeSkyTexture('#38bdf8', '#bae6fd', '#fef3c7');
+const skyIndoor = makeSkyTexture('#fef3c7', '#fffbeb', '#e2e8f0');
+scene.background = skyOutdoor;
 
 const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 80);
 
-// Warm golden Pixar 3-point lighting
-scene.add(new THREE.HemisphereLight('#fffaf0', '#d6b49c', 0.60));
+// Warm Pixar studio 3-point lighting
+scene.add(new THREE.HemisphereLight('#fffaf0', '#d6b49c', 0.65));
 const sun = new THREE.DirectionalLight('#fff7ed', 1.85);
 sun.position.set(-4.5, 8.5, 6.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -6;
-sun.shadow.camera.right = 6;
-sun.shadow.camera.top = 6;
+sun.shadow.camera.left = -7;
+sun.shadow.camera.right = 7;
+sun.shadow.camera.top = 7;
 sun.shadow.camera.bottom = -4;
 sun.shadow.bias = -0.0005;
 scene.add(sun);
@@ -348,33 +473,37 @@ const rim = new THREE.DirectionalLight('#bae6fd', 0.72);
 rim.position.set(5.0, 4.5, -4.5);
 scene.add(rim);
 
-// === BRIGHT, LIVELY, DETAILED 3D INDONESIAN ENVIRONMENT SET ===
+// =========================================================================
+// 6 DISTINCT, DETAILED 3D INDONESIAN LOCATIONS (SWITCHED LIVE PER SCENE!)
+// =========================================================================
+const locations = {};
 const clouds = [];
 const trees = [];
+const steamPuffs = [];
+
+function box(w, h, d, color, roughness = 0.78, metalness = 0.0) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  );
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
 
 function buildHouse(x, z, wallColor, roofColor, scale = 1.0) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.scale.setScalar(scale);
 
-  // Main house walls + lower plinth
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(5.6, 3.5, 3.2),
-    new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82 })
-  );
+  const body = box(5.6, 3.5, 3.2, wallColor, 0.82);
   body.position.y = 1.75;
-  body.castShadow = true;
-  body.receiveShadow = true;
   g.add(body);
 
-  const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(5.8, 0.35, 3.4),
-    new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.88 })
-  );
+  const plinth = box(5.8, 0.35, 3.4, '#94a3b8', 0.88);
   plinth.position.y = 0.175;
   g.add(plinth);
 
-  // Pitched terracotta roof
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(4.55, 1.75, 4),
     new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.72 })
@@ -384,59 +513,39 @@ function buildHouse(x, z, wallColor, roofColor, scale = 1.0) {
   roof.castShadow = true;
   g.add(roof);
 
-  // Porch canopy + 2 white pillars
-  const canopy = new THREE.Mesh(
-    new THREE.BoxGeometry(2.8, 0.14, 1.35),
-    new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.65 })
-  );
+  const canopy = box(2.8, 0.14, 1.35, roofColor, 0.65);
   canopy.position.set(0, 2.55, 2.15);
   canopy.rotation.x = 0.14;
-  canopy.castShadow = true;
   g.add(canopy);
 
-  const pillarMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 });
   for (const px of [-1.25, 1.25]) {
-    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 2.5, 12), pillarMat);
+    const pil = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085, 0.10, 2.5, 12),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 })
+    );
     pil.position.set(px, 1.25, 2.65);
     pil.castShadow = true;
     g.add(pil);
   }
 
-  // Detailed framed wooden door + gold doorknob + welcome doormat
-  const doorFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.18, 2.18, 0.14),
-    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 })
-  );
+  const doorFrame = box(1.18, 2.18, 0.14, '#ffffff', 0.55);
   doorFrame.position.set(0, 1.15, 1.62);
   g.add(doorFrame);
-
-  const door = new THREE.Mesh(
-    new THREE.BoxGeometry(1.0, 2.02, 0.16),
-    new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.65 })
-  );
+  const door = box(1.0, 2.02, 0.16, '#92400e', 0.65);
   door.position.set(0, 1.12, 1.64);
   g.add(door);
-
   const knob = new THREE.Mesh(
-    new THREE.SphereGeometry(0.055, 12, 10),
+    new THREE.SphereGeometry(0.055, 10, 10),
     new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.7 })
   );
   knob.position.set(0.36, 1.06, 1.75);
   g.add(knob);
-
-  const mat = new THREE.Mesh(
-    new THREE.BoxGeometry(0.95, 0.04, 0.55),
-    new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.9 })
-  );
+  const mat = box(0.95, 0.04, 0.55, '#dc2626', 0.9);
   mat.position.set(0, 0.03, 2.15);
   g.add(mat);
 
-  // Windows with white frames, sky reflection, and flower boxes
   for (const wx of [-1.85, 1.85]) {
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(1.08, 1.08, 0.12),
-      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 })
-    );
+    const frame = box(1.08, 1.08, 0.12, '#ffffff', 0.5);
     frame.position.set(wx, 1.88, 1.62);
     g.add(frame);
     const pane = new THREE.Mesh(
@@ -445,14 +554,7 @@ function buildHouse(x, z, wallColor, roofColor, scale = 1.0) {
     );
     pane.position.set(wx, 1.88, 1.69);
     g.add(pane);
-    const sill = new THREE.Mesh(
-      new THREE.BoxGeometry(1.18, 0.10, 0.22),
-      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 })
-    );
-    sill.position.set(wx, 1.32, 1.70);
-    g.add(sill);
   }
-
   return g;
 }
 
@@ -460,274 +562,414 @@ function buildScooter(x, z, rotY) {
   const s = new THREE.Group();
   s.position.set(x, 0, z);
   s.rotation.y = rotY;
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35, metalness: 0.15 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.7 });
   const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.85 });
-
-  // Wheels
   for (const wx of [-0.46, 0.46]) {
     const tire = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.08, 10, 20), tireMat);
     tire.position.set(wx, 0.26, 0);
-    tire.castShadow = true;
     s.add(tire);
   }
-  // Scooter deck & body
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.36), bodyMat);
-  chassis.position.set(-0.05, 0.44, 0);
-  chassis.castShadow = true;
-  s.add(chassis);
-  const frontShield = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.38), bodyMat);
-  frontShield.position.set(0.36, 0.68, 0);
-  frontShield.rotation.z = 0.2;
-  frontShield.castShadow = true;
-  s.add(frontShield);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.32), darkMat);
+  const ch = box(0.95, 0.24, 0.36, '#ef4444', 0.35, 0.15);
+  ch.position.set(-0.05, 0.44, 0);
+  s.add(ch);
+  const fs = box(0.22, 0.68, 0.38, '#ef4444', 0.35, 0.15);
+  fs.position.set(0.36, 0.68, 0);
+  fs.rotation.z = 0.2;
+  s.add(fs);
+  const seat = box(0.55, 0.14, 0.32, '#1e293b', 0.7);
   seat.position.set(-0.22, 0.64, 0);
   s.add(seat);
-  // Courier delivery box on rear rack!
-  const box = new THREE.Mesh(
-    new THREE.BoxGeometry(0.42, 0.36, 0.38),
-    new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.55 })
-  );
-  box.position.set(-0.56, 0.86, 0);
-  box.castShadow = true;
-  s.add(box);
-  // Headlight
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 12, 10),
-    new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#fde047', emissiveIntensity: 0.6 })
-  );
-  lamp.position.set(0.48, 0.92, 0);
-  s.add(lamp);
+  const rbox = box(0.42, 0.36, 0.38, '#f97316', 0.55);
+  rbox.position.set(-0.56, 0.86, 0);
+  s.add(rbox);
   return s;
 }
 
-function buildEnvironment(kind) {
-  const envGroup = new THREE.Group();
+// 1. FRONT PORCH / KOMPLEK INDONESIA
+{
+  const g = new THREE.Group();
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.92 }));
+  grass.rotation.x = -Math.PI / 2;
+  grass.position.y = -0.04;
+  grass.receiveShadow = true;
+  g.add(grass);
 
-  // Fluffy moving 3D clouds
-  if (kind !== 'office') {
-    const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
-    for (const [cx, cy, cz, cs] of [[-5.5, 5.2, -10.5, 1.15], [3.5, 5.9, -12.0, 1.35], [-0.5, 6.4, -14.0, 0.95], [7.2, 5.1, -11.5, 1.0]]) {
-      const cl = new THREE.Group();
-      for (const [ox, oy, r] of [[0, 0, 0.65], [-0.55, -0.1, 0.48], [0.58, -0.08, 0.52]]) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), cloudMat);
-        puff.position.set(ox, oy, 0);
-        cl.add(puff);
-      }
-      cl.position.set(cx, cy, cz);
-      cl.scale.setScalar(cs);
-      envGroup.add(cl);
-      clouds.push({ mesh: cl, baseX: cx, speed: 0.14 + (cs - 0.9) * 0.12 });
-    }
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(36, 3.6), new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 }));
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, -0.02, 1.85);
+  road.receiveShadow = true;
+  g.add(road);
+
+  const dashMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.8 });
+  for (let dx = -12; dx <= 12; dx += 2.2) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), dashMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(dx, -0.01, 1.85);
+    g.add(dash);
   }
 
-  if (kind === 'office') {
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(20, 20),
-      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    envGroup.add(floor);
+  const sidewalk = box(28, 0.08, 3.4, '#e7e5e4', 0.85);
+  sidewalk.position.set(0, -0.03, -0.35);
+  g.add(sidewalk);
 
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 6.5, 0.25),
-      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 })
-    );
-    wall.position.set(0, 3.25, -3.5);
-    wall.receiveShadow = true;
-    envGroup.add(wall);
+  g.add(buildHouse(0, -4.6, '#ffedd5', '#c2410c', 1.0));
+  g.add(buildHouse(-6.5, -5.0, '#dcfce7', '#0f766e', 0.94));
+  g.add(buildHouse(6.5, -5.0, '#fef9c3', '#b45309', 0.94));
+  g.add(buildScooter(2.55, 0.85, -2.75));
 
-    // Panoramic window + whiteboard + desk with monitor
-    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.3, 0.12), new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4 }));
-    winFrame.position.set(0, 2.75, -3.35);
-    envGroup.add(winFrame);
-    const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.0), new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#38bdf8', emissiveIntensity: 0.35 }));
-    winGlass.position.set(0, 2.75, -3.28);
-    envGroup.add(winGlass);
-
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.0), new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.65 }));
-    desk.position.set(0, 0.82, -2.1);
-    desk.castShadow = true;
-    envGroup.add(desk);
-    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.06), new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3 }));
-    mon.position.set(0, 1.25, -2.25);
-    envGroup.add(mon);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.45 }));
-    scr.position.set(0, 1.25, -2.21);
-    envGroup.add(scr);
-
-    for (const px of [-2.9, 2.9]) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.20, 0.44, 16), new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.7 }));
-      pot.position.set(px, 0.22, -2.3);
-      envGroup.add(pot);
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 14), new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.8 }));
-      bush.position.set(px, 0.80, -2.3);
-      envGroup.add(bush);
-    }
-  } else {
-    // Vibrant sunny Indonesian komplek street + 3 colorful houses + scooter + flower pots + trees!
-    const grass = new THREE.Mesh(
-      new THREE.PlaneGeometry(40, 40),
-      new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.92 })
-    );
-    grass.rotation.x = -Math.PI / 2;
-    grass.position.y = -0.04;
-    grass.receiveShadow = true;
-    envGroup.add(grass);
-
-    // Asphalt street with dashed white center line
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 3.6),
-      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 })
-    );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, -0.02, 1.65);
-    road.receiveShadow = true;
-    envGroup.add(road);
-
-    const dashMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.8 });
-    for (let dx = -12; dx <= 12; dx += 2.2) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), dashMat);
-      dash.rotation.x = -Math.PI / 2;
-      dash.position.set(dx, -0.01, 1.65);
-      envGroup.add(dash);
-    }
-
-    // Concrete sidewalk / terrace where characters act!
-    const sidewalk = new THREE.Mesh(
-      new THREE.BoxGeometry(28, 0.08, 3.2),
-      new THREE.MeshStandardMaterial({ color: '#e7e5e4', roughness: 0.85 })
-    );
-    sidewalk.position.set(0, -0.03, -0.45);
-    sidewalk.receiveShadow = true;
-    envGroup.add(sidewalk);
-
-    // 3 colorful Indonesian komplek houses in a row!
-    envGroup.add(buildHouse(0, -4.6, kind === 'cafe' ? '#fef3c7' : '#ffedd5', '#c2410c', 1.0));
-    envGroup.add(buildHouse(-6.5, -5.0, '#dcfce7', '#0f766e', 0.94));
-    envGroup.add(buildHouse(6.5, -5.0, '#fef9c3', '#b45309', 0.94));
-
-    // Parked 3D Indonesian courier scooter at the right curb!
-    envGroup.add(buildScooter(2.65, 0.55, -2.75));
-
-    // White picket fence + colorful flower pots!
-    const fenceMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.65 });
-    for (let fx = -7.2; fx <= 7.2; fx += 0.44) {
-      if (Math.abs(fx) < 1.35) continue;
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.06), fenceMat);
-      post.position.set(fx, 0.46, -1.95);
-      post.castShadow = true;
-      envGroup.add(post);
-    }
-    const potColors = ['#f43f5e', '#facc15', '#ec4899', '#fb923c'];
-    for (const [idx, px] of [-1.75, 1.75, -2.55, 2.55].entries()) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.28, 12), new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.8 }));
-      pot.position.set(px, 0.14, -1.55);
-      envGroup.add(pot);
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({ color: potColors[idx % potColors.length], roughness: 0.7 }));
-      fl.position.set(px, 0.36, -1.55);
-      envGroup.add(fl);
-    }
-
-    // Garden street lamp
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 3.4, 12), new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }));
-    pole.position.set(-2.95, 1.7, -1.45);
-    envGroup.add(pole);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fde047', emissiveIntensity: 0.6 }));
-    bulb.position.set(-2.95, 3.45, -1.45);
-    envGroup.add(bulb);
-
-    // Lush tropical trees gently swaying
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.8 });
-    for (const [tx, tz] of [[-4.0, -2.4], [4.1, -2.3], [-8.5, -3.0], [8.5, -3.0]]) {
-      const tg = new THREE.Group();
-      tg.position.set(tx, 0, tz);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.85, 12), trunkMat);
-      trunk.position.y = 0.92;
-      trunk.castShadow = true;
-      tg.add(trunk);
-      const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 14), leafMat);
-      c1.position.set(0, 2.35, 0);
-      c1.castShadow = true;
-      const c2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 12), leafMat);
-      c2.position.set(0.55, 2.05, 0.25);
-      const c3 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 12), leafMat);
-      c3.position.set(-0.55, 2.1, -0.2);
-      tg.add(c1, c2, c3);
-      envGroup.add(tg);
-      trees.push(tg);
-    }
+  for (let fx = -7.2; fx <= 7.2; fx += 0.44) {
+    if (Math.abs(fx) < 1.35) continue;
+    const post = box(0.14, 0.92, 0.06, '#f8fafc', 0.65);
+    post.position.set(fx, 0.46, -1.95);
+    g.add(post);
   }
 
-  scene.add(envGroup);
+  const potColors = ['#f43f5e', '#facc15', '#ec4899', '#fb923c'];
+  for (const [idx, px] of [-1.75, 1.75, -2.55, 2.55].entries()) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.28, 12), new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.8 }));
+    pot.position.set(px, 0.14, -1.55);
+    g.add(pot);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({ color: potColors[idx % potColors.length], roughness: 0.7 }));
+    fl.position.set(px, 0.36, -1.55);
+    g.add(fl);
+  }
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.8 });
+  for (const [tx, tz] of [[-4.0, -2.4], [4.1, -2.3]]) {
+    const tg = new THREE.Group();
+    tg.position.set(tx, 0, tz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.85, 12), trunkMat);
+    trunk.position.y = 0.92;
+    tg.add(trunk);
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 12), leafMat);
+    c1.position.set(0, 2.35, 0);
+    tg.add(c1);
+    g.add(tg);
+    trees.push(tg);
+  }
+
+  const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
+  for (const [cx, cy, cz, cs] of [[-5.0, 5.2, -10.5, 1.15], [3.5, 5.9, -12.0, 1.35], [-0.5, 6.4, -14.0, 0.95]]) {
+    const cl = new THREE.Group();
+    for (const [ox, oy, r] of [[0, 0, 0.65], [-0.55, -0.1, 0.48], [0.58, -0.08, 0.52]]) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+      puff.position.set(ox, oy, 0);
+      cl.add(puff);
+    }
+    cl.position.set(cx, cy, cz);
+    cl.scale.setScalar(cs);
+    g.add(cl);
+    clouds.push({ mesh: cl, baseX: cx, speed: 0.14 });
+  }
+
+  locations.front_porch = { group: g, indoor: false };
+  scene.add(g);
 }
-buildEnvironment(setting);
 
-// === SPAWN DYNAMIC MODULAR CHARACTER CAST (3 LIVELY CHARACTERS!) ===
+// 2. LIVING ROOM (RUANG TAMU INDONESIA HANGAT!)
+{
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshStandardMaterial({ color: '#d6b48c', roughness: 0.72 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  g.add(floor);
+
+  const rug = box(3.8, 0.03, 2.6, '#fef3c7', 0.95);
+  rug.position.set(0, 0.015, 0.15);
+  g.add(rug);
+
+  const backWall = box(14, 6.2, 0.25, '#fef9c3', 0.88);
+  backWall.position.set(0, 3.1, -2.9);
+  g.add(backWall);
+
+  // Cozy 3D sofa + cushions behind characters
+  const sofaBase = box(3.2, 0.55, 1.05, '#0d9488', 0.85);
+  sofaBase.position.set(0, 0.35, -2.05);
+  g.add(sofaBase);
+  const sofaBack = box(3.2, 0.78, 0.26, '#0f766e', 0.85);
+  sofaBack.position.set(0, 0.92, -2.45);
+  g.add(sofaBack);
+  for (const ax of [-1.52, 1.52]) {
+    const arm = box(0.24, 0.72, 1.05, '#0f766e', 0.85);
+    arm.position.set(ax, 0.55, -2.05);
+    g.add(arm);
+  }
+  for (const [cx, col] of [[-0.85, '#facc15'], [0.85, '#fb7185']]) {
+    const cush = box(0.48, 0.42, 0.18, col, 0.9);
+    cush.position.set(cx, 0.82, -2.22);
+    cush.rotation.z = cx > 0 ? -0.15 : 0.15;
+    g.add(cush);
+  }
+
+  // Wall framed painting + sunny window on side
+  const frame = box(1.5, 1.05, 0.08, '#78350f', 0.6);
+  frame.position.set(0, 2.35, -2.74);
+  g.add(frame);
+  const art = box(1.3, 0.85, 0.09, '#38bdf8', 0.5);
+  art.position.set(0, 2.35, -2.72);
+  g.add(art);
+
+  const winFrame = box(1.4, 1.6, 0.1, '#ffffff', 0.5);
+  winFrame.position.set(-2.5, 2.2, -2.74);
+  g.add(winFrame);
+  const winPane = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.4), new THREE.MeshStandardMaterial({ color: '#bae6fd', emissive: '#7dd3fc', emissiveIntensity: 0.4 }));
+  winPane.position.set(-2.5, 2.2, -2.67);
+  g.add(winPane);
+
+  // Potted indoor plant
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.40, 14), new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.75 }));
+  pot.position.set(2.35, 0.20, -2.1);
+  g.add(pot);
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.8 }));
+  leaf.position.set(2.35, 0.78, -2.1);
+  g.add(leaf);
+
+  g.visible = false;
+  locations.living_room = { group: g, indoor: true };
+  scene.add(g);
+}
+
+// 3. KITCHEN (DAPUR RUMAH INDONESIA: KOMPOR + PANCI BERUAP + KULKAS!)
+{
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.6 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  g.add(floor);
+
+  const wall = box(14, 6.2, 0.25, '#ecfdf5', 0.85);
+  wall.position.set(0, 3.1, -2.8);
+  g.add(wall);
+
+  // Kitchen counter + stove + steaming pot
+  const counter = box(3.6, 0.92, 0.95, '#ffffff', 0.6);
+  counter.position.set(-0.5, 0.46, -2.1);
+  g.add(counter);
+  const counterTop = box(3.7, 0.08, 1.0, '#64748b', 0.4);
+  counterTop.position.set(-0.5, 0.95, -2.1);
+  g.add(counterTop);
+
+  // Gas stove + flame glow + cooking pot
+  const stove = box(0.95, 0.12, 0.62, '#1e293b', 0.4, 0.3);
+  stove.position.set(0.2, 1.05, -2.05);
+  g.add(stove);
+  const flame = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 8, 16), new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.9 }));
+  flame.rotation.x = Math.PI / 2;
+  flame.position.set(0.2, 1.13, -2.05);
+  g.add(flame);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.22, 16), new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35, metalness: 0.2 }));
+  pot.position.set(0.2, 1.24, -2.05);
+  g.add(pot);
+
+  // Rising steam puffs above pot!
+  const steamMat = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.72, roughness: 0.9 });
+  for (let i = 0; i < 3; i++) {
+    const sf = new THREE.Mesh(new THREE.SphereGeometry(0.11 + i * 0.03, 10, 10), steamMat);
+    sf.position.set(0.2 + (i - 1) * 0.06, 1.55 + i * 0.25, -2.05);
+    g.add(sf);
+    steamPuffs.push({ mesh: sf, phase: i * 2.1 });
+  }
+
+  // Tall 2-door Fridge on right
+  const fridge = box(1.1, 2.35, 0.95, '#e2e8f0', 0.35, 0.15);
+  fridge.position.set(2.15, 1.175, -2.05);
+  g.add(fridge);
+  const fridgeLine = box(1.12, 0.03, 0.97, '#94a3b8', 0.5);
+  fridgeLine.position.set(2.15, 1.55, -2.05);
+  g.add(fridgeLine);
+
+  // Hanging wall cabinets
+  const cab = box(3.2, 0.78, 0.45, '#0d9488', 0.65);
+  cab.position.set(-0.5, 2.48, -2.42);
+  g.add(cab);
+
+  g.visible = false;
+  locations.kitchen = { group: g, indoor: true };
+  scene.add(g);
+}
+
+// 4. STREET WARUNG / CAFE
+{
+  const g = new THREE.Group();
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(36, 18), new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.88 }));
+  road.rotation.x = -Math.PI / 2;
+  road.receiveShadow = true;
+  g.add(road);
+
+  const warungBack = box(5.4, 3.2, 2.2, '#fef3c7', 0.82);
+  warungBack.position.set(0, 1.6, -3.4);
+  g.add(warungBack);
+
+  // Red & white striped warung awning!
+  for (let i = -5; i <= 5; i++) {
+    const stripe = box(0.52, 0.12, 1.6, i % 2 === 0 ? '#ef4444' : '#ffffff', 0.65);
+    stripe.position.set(i * 0.52, 2.85, -1.85);
+    stripe.rotation.x = 0.28;
+    g.add(stripe);
+  }
+  // Wooden serving counter & glass etalase
+  const counter = box(3.8, 1.05, 0.85, '#b45309', 0.72);
+  counter.position.set(0, 0.525, -2.0);
+  g.add(counter);
+  const etalase = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 0.75, 0.65),
+    new THREE.MeshStandardMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.55, roughness: 0.15 })
+  );
+  etalase.position.set(0.85, 1.42, -1.95);
+  g.add(etalase);
+
+  g.visible = false;
+  locations.street_warung = { group: g, indoor: false };
+  scene.add(g);
+}
+
+// 5. OFFICE (KANTOR MODERN CERAH)
+{
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  g.add(floor);
+  const wall = box(16, 6.5, 0.25, '#f8fafc', 0.85);
+  wall.position.set(0, 3.25, -3.2);
+  g.add(wall);
+  const winFrame = box(4.6, 2.2, 0.12, '#334155', 0.4);
+  winFrame.position.set(0, 2.65, -3.05);
+  g.add(winFrame);
+  const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 1.9), new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#38bdf8', emissiveIntensity: 0.35 }));
+  winGlass.position.set(0, 2.65, -2.98);
+  g.add(winGlass);
+  const desk = box(2.8, 0.12, 1.0, '#b45309', 0.65);
+  desk.position.set(0, 0.82, -1.95);
+  g.add(desk);
+  const mon = box(0.95, 0.58, 0.06, '#0f172a', 0.3);
+  mon.position.set(0, 1.25, -2.1);
+  g.add(mon);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.45 }));
+  scr.position.set(0, 1.25, -2.06);
+  g.add(scr);
+
+  g.visible = false;
+  locations.office = { group: g, indoor: true };
+  scene.add(g);
+}
+
+// 6. BEDROOM / KOSAN
+{
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshStandardMaterial({ color: '#e7d4bd', roughness: 0.78 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  g.add(floor);
+  const wall = box(14, 6.2, 0.25, '#e0f2fe', 0.88);
+  wall.position.set(0, 3.1, -2.9);
+  g.add(wall);
+  // Cozy bed + blanket + pillow
+  const bed = box(2.4, 0.52, 1.5, '#f8fafc', 0.85);
+  bed.position.set(-0.9, 0.26, -1.95);
+  g.add(bed);
+  const blanket = box(1.75, 0.55, 1.54, '#3b82f6', 0.9);
+  blanket.position.set(-0.55, 0.28, -1.95);
+  g.add(blanket);
+  const pillow = box(0.52, 0.22, 0.72, '#fef08a', 0.9);
+  pillow.position.set(-1.75, 0.62, -1.95);
+  g.add(pillow);
+  // Wardrobe on right
+  const ward = box(1.3, 2.4, 0.8, '#92400e', 0.7);
+  ward.position.set(2.0, 1.2, -2.25);
+  g.add(ward);
+
+  g.visible = false;
+  locations.bedroom = { group: g, indoor: true };
+  scene.add(g);
+}
+
+// =========================================================================
+// SPAWN MODULAR CAST + PARENTED HAND PROPS (NEVER FLOATING ON STOMACH!)
+// =========================================================================
 const chars = {};
-const baseSlots =
-  cast.length === 2
-    ? [
-        { x: -0.62, z: 0.12, rotY: 0.42 },
-        { x: 0.62, z: 0.12, rotY: -0.42 },
-      ]
-    : [
-        { x: -0.92, z: 0.16, rotY: 0.44 },
-        { x: 0.05, z: -0.28, rotY: 0.05 },
-        { x: 0.96, z: 0.16, rotY: -0.44 },
-      ];
+
+function createCharacterProps(rig) {
+  const props = {};
+
+  // 1. Cardboard COD Package (parented to bodyGroup right between bent hold_box arms!)
+  const pkg = new THREE.Group();
+  const b = box(0.38, 0.28, 0.30, '#d97706', 0.82);
+  const tape = box(0.39, 0.055, 0.08, '#fef3c7', 0.55);
+  tape.position.y = 0.12;
+  pkg.add(b, tape);
+  pkg.position.set(0, 0.62, 0.44);
+  pkg.visible = false;
+  rig.bodyGroup.add(pkg);
+  props.package = pkg;
+
+  // 2. Smartphone (parented directly to rightArm.hand!)
+  const phone = new THREE.Group();
+  const phBody = box(0.11, 0.20, 0.018, '#0f172a', 0.25, 0.3);
+  const phScr = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.09, 0.17),
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.7 })
+  );
+  phScr.position.z = 0.011;
+  phone.add(phBody, phScr);
+  phone.position.set(-0.02, -0.09, 0.06);
+  phone.rotation.x = -0.35;
+  phone.visible = false;
+  rig.rightArm.hand.add(phone);
+  props.phone = phone;
+
+  // 3. Coffee cup (parented to rightArm.hand)
+  const coffee = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.17, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }));
+  const slv = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.06, 14), new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.8 }));
+  coffee.add(cup, slv);
+  coffee.position.set(0, -0.09, 0.07);
+  coffee.visible = false;
+  rig.rightArm.hand.add(coffee);
+  props.coffee = coffee;
+
+  // 4. Frying pan / spatula (parented to rightArm.hand)
+  const pan = new THREE.Group();
+  const handle = box(0.04, 0.28, 0.03, '#1e293b', 0.5);
+  handle.position.y = -0.14;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.06, 16), new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.35, metalness: 0.5 }));
+  bowl.position.set(0, -0.34, 0);
+  bowl.rotation.x = Math.PI / 2;
+  pan.add(handle, bowl);
+  pan.position.set(0, -0.06, 0.05);
+  pan.visible = false;
+  rig.rightArm.hand.add(pan);
+  props.pan = pan;
+
+  // 5. Cash bills (Rp 100rb pink-red Indonesian banknotes!)
+  const money = new THREE.Group();
+  const bill = box(0.16, 0.08, 0.015, '#fb7185', 0.7);
+  money.add(bill);
+  money.position.set(0, -0.09, 0.06);
+  money.visible = false;
+  rig.rightArm.hand.add(money);
+  props.money = money;
+
+  // 6. Broom (Sapu ijuk Indonesia!)
+  const broom = new THREE.Group();
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.15, 10), new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.8 }));
+  const bristle = box(0.28, 0.22, 0.08, '#1e293b', 0.95);
+  bristle.position.y = -0.62;
+  broom.add(stick, bristle);
+  broom.position.set(0, -0.05, 0.06);
+  broom.visible = false;
+  rig.rightArm.hand.add(broom);
+  props.broom = broom;
+
+  return props;
+}
 
 cast.forEach((c, idx) => {
   const rig = createPixarCharacter(THREE, c);
-  const slot = baseSlots[idx];
-  rig.root.position.set(slot.x, 0, slot.z);
-  rig.root.rotation.y = slot.rotY;
+  const props = createCharacterProps(rig);
   scene.add(rig.root);
-  chars[c.id] = { rig, slot, meta: c, idx };
+  chars[c.id] = { rig, props, meta: c, idx };
 });
-
-// === 3D STORY PROPS (Cardboard COD Package, Coffee Cup, Smartphone) ===
-const propGroup = new THREE.Group();
-scene.add(propGroup);
-
-const pkgMesh = new THREE.Group();
-const boxMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.38, 0.28, 0.30),
-  new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.82 })
-);
-boxMesh.castShadow = true;
-pkgMesh.add(boxMesh);
-const tapeMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.39, 0.055, 0.08),
-  new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.55 })
-);
-tapeMesh.position.y = 0.12;
-pkgMesh.add(tapeMesh);
-pkgMesh.visible = false;
-propGroup.add(pkgMesh);
-
-const coffeeMesh = new THREE.Group();
-const cup = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.08, 0.06, 0.18, 16),
-  new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 })
-);
-const sleeve = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.075, 0.068, 0.07, 16),
-  new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.8 })
-);
-coffeeMesh.add(cup, sleeve);
-coffeeMesh.visible = false;
-propGroup.add(coffeeMesh);
-
-const phoneMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.11, 0.20, 0.018),
-  new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.25, metalness: 0.3 })
-);
-phoneMesh.visible = false;
-propGroup.add(phoneMesh);
 
 function getSceneAt(t) {
   for (let i = 0; i < timeline.length; i++) {
@@ -736,69 +978,107 @@ function getSceneAt(t) {
   return { sc: timeline[timeline.length - 1], idx: timeline.length - 1 };
 }
 
-function updateFrame(t) {
-  // Living world ambient motion (drifting clouds & swaying trees!)
+function updateFrame(t, frameIdx) {
+  // Ambient living world
   for (const c of clouds) c.mesh.position.x = c.baseX + t * c.speed;
   for (let i = 0; i < trees.length; i++) trees[i].rotation.z = Math.sin(t * 1.4 + i) * 0.025;
+  for (const sf of steamPuffs) {
+    const cyc = ((t * 0.9 + sf.phase) % 1.0);
+    sf.mesh.position.y = 1.42 + cyc * 0.65;
+    sf.mesh.scale.setScalar(0.6 + cyc * 0.9);
+  }
 
   const { sc } = getSceneAt(t);
   const localT = Math.max(0, t - sc.start);
   const p = Math.min(1, localT / Math.max(0.1, sc.duration));
-  const choreo = sc.choreography || 'explain_chat';
-  const speaker = chars[sc.speakerId] || Object.values(chars)[0];
+  const loud = audioEnvelope[Math.min(audioEnvelope.length - 1, frameIdx)] || 0;
 
-  // Dynamic per-scene blocking & full-body acting!
-  for (const [id, entry] of Object.entries(chars)) {
-    const isSpeaker = id === sc.speakerId;
-    const talkAmp = isSpeaker ? Math.abs(Math.sin(t * 14.0)) * 0.88 : 0;
+  // Switch active 3D Location!
+  const locKey = locations[sc.location] ? sc.location : 'front_porch';
+  for (const [k, v] of Object.entries(locations)) {
+    v.group.visible = k === locKey;
+  }
+  scene.background = locations[locKey].indoor ? skyIndoor : skyOutdoor;
 
-    let posX = entry.slot.x;
-    let posZ = entry.slot.z;
+  // Hide all characters first, then place ONLY sc.presentIds cleanly!
+  for (const entry of Object.values(chars)) {
+    entry.rig.root.visible = false;
+    for (const pm of Object.values(entry.props)) pm.visible = false;
+  }
+
+  const present = sc.presentIds.map((id) => chars[id]).filter(Boolean);
+  const speaker = chars[sc.speakerId] || present[0];
+  const listener = present.find((e) => e.meta.id !== speaker.meta.id) || null;
+  const isTwo = present.length >= 2 && listener !== null;
+  const isDialogue = sc.voiceSpeaker === speaker.meta.id;
+
+  // Natural movie blocking: solo centered OR 2 characters FACE-TO-FACE!
+  const placed = new Map();
+  if (!isTwo) {
+    placed.set(speaker.meta.id, { x: 0.0, z: 0.15, rotY: 0.12 });
+  } else {
+    // Speaker on left or right consistently based on cast index so cuts never flip-flop awkwardly (180-degree rule!)
+    const leftEntry = speaker.idx <= listener.idx ? speaker : listener;
+    const rightEntry = leftEntry === speaker ? listener : speaker;
+    placed.set(leftEntry.meta.id, { x: -0.70, z: 0.15, rotY: 1.02 });
+    placed.set(rightEntry.meta.id, { x: 0.70, z: 0.15, rotY: -1.02 });
+  }
+
+  for (const entry of present) {
+    entry.rig.root.visible = true;
+    const isSp = entry.meta.id === speaker.meta.id;
+    const slot = placed.get(entry.meta.id);
+    let posX = slot.x;
+    let posZ = slot.z;
     let posY = 0;
-    let rotY = entry.slot.rotY;
+    let rotY = slot.rotY;
     let walkSpeed = 0;
-    let armPose = isSpeaker ? 'explain' : 'idle';
+    let armPose = isSp ? 'explain' : 'idle';
     let bodyLean = 0;
     let headShake = false;
     let headNod = false;
     let emotionIcon = 'none';
-    let expr = isSpeaker ? sc.expression : 'happy';
+    let expr = isSp ? sc.expression : 'happy';
 
-    if (choreo === 'walk_in' && isSpeaker) {
-      // Speaker walks briskly along the front sidewalk lane (zero overlap with standing cast!)
+    // Exact audio-driven lip-sync! Speaker moves mouth ONLY when speaking dialogue (or expressive narration reaction)
+    const talkAmp = isSp && (isDialogue || sc.action === 'argue_point' || sc.action === 'explain_chat') ? loud : 0;
+
+    if (sc.action === 'walk_in' && isSp) {
       const ease = 1 - Math.pow(1 - Math.min(1, p * 1.25), 2);
-      posX = entry.slot.x - 2.2 * (1 - ease);
-      posZ = 0.68;
-      rotY = p < 0.78 ? 1.15 : entry.slot.rotY;
-      walkSpeed = p < 0.82 ? 1.3 : 0;
-      armPose = sc.prop === 'package' ? 'hold_box' : p >= 0.82 ? 'wave' : 'idle';
-    } else if (choreo === 'handover') {
-      if (isSpeaker) {
-        posX = entry.slot.x * 0.65;
-        posZ = entry.slot.z + 0.16;
-        armPose = sc.prop !== 'none' ? 'hold_box' : 'explain';
+      posX = slot.x - 1.9 * (1 - ease);
+      rotY = p < 0.78 ? 1.32 : slot.rotY;
+      walkSpeed = p < 0.80 ? 1.4 : 0;
+      armPose = sc.prop === 'package' ? 'hold_box' : sc.prop !== 'none' ? 'hold_item' : p >= 0.80 ? 'wave' : 'idle';
+    } else if (sc.action === 'check_phone' && isSp) {
+      armPose = 'check_phone';
+      expr = sc.expression;
+      emotionIcon = sc.expression === 'shock' ? 'exclamation' : 'none';
+    } else if (sc.action === 'cooking' && isSp) {
+      armPose = 'hold_item';
+      headNod = true;
+      posZ = -0.35;
+    } else if (sc.action === 'handover') {
+      if (isSp) {
+        armPose = sc.prop === 'package' ? 'hold_box' : sc.prop !== 'none' ? 'hold_item' : 'explain';
         headNod = true;
       } else {
         armPose = 'explain';
         emotionIcon = 'question';
       }
-    } else if (choreo === 'shock_recoil') {
-      if (isSpeaker) {
-        const jump = Math.sin(Math.min(1, p * 2.5) * Math.PI) * 0.18;
-        posY = jump;
-        posZ = entry.slot.z - Math.min(0.28, p * 0.45);
-        bodyLean = -0.22;
+    } else if (sc.action === 'shock_recoil') {
+      if (isSp) {
+        posY = Math.sin(Math.min(1, p * 2.4) * Math.PI) * 0.16;
+        bodyLean = -0.20;
         armPose = 'hands_up';
         expr = 'shock';
         emotionIcon = 'exclamation';
       } else {
+        armPose = 'akimbo';
         expr = 'shock';
-        armPose = 'hands_up';
       }
-    } else if (choreo === 'argue_point') {
-      if (isSpeaker) {
-        posX = entry.slot.x * 0.82;
-        bodyLean = 0.16;
+    } else if (sc.action === 'argue_point') {
+      if (isSp) {
+        bodyLean = 0.14;
         armPose = 'point';
         headShake = true;
         expr = 'annoyed';
@@ -806,16 +1086,25 @@ function updateFrame(t) {
       } else {
         armPose = 'akimbo';
         expr = 'annoyed';
-        bodyLean = -0.06;
+        emotionIcon = p > 0.45 ? 'question' : 'none';
       }
-    } else if (choreo === 'run_away') {
-      if (isSpeaker) {
-        // Comedic sprint away on front sidewalk lane (zero collision with others!)
-        posX = entry.slot.x + p * 3.4;
-        posZ = 0.72;
-        rotY = 1.45;
+    } else if (sc.action === 'celebrate') {
+      if (isSp) {
+        posY = Math.abs(Math.sin(t * 7.0)) * 0.14;
+        armPose = 'hands_up';
+        expr = 'happy';
+        emotionIcon = 'exclamation';
+      } else {
+        armPose = 'wave';
+      }
+    } else if (sc.action === 'run_away') {
+      if (isSp) {
+        const dir = slot.x >= 0 ? 1 : -1;
+        posX = slot.x + dir * p * 3.1;
+        posZ = slot.z + 0.45;
+        rotY = dir > 0 ? 1.48 : -1.48;
         walkSpeed = 2.2;
-        armPose = 'idle';
+        armPose = sc.prop === 'package' ? 'hold_box' : 'idle';
         expr = 'shock';
         emotionIcon = 'exclamation';
       } else {
@@ -825,14 +1114,18 @@ function updateFrame(t) {
       }
     } else {
       // 'explain_chat'
-      if (isSpeaker) {
-        armPose = 'explain';
+      if (isSp) {
+        armPose = sc.prop === 'package' ? 'hold_box' : sc.prop !== 'none' ? 'hold_item' : 'explain';
         headNod = true;
-        posY = Math.abs(Math.sin(t * 5.0)) * 0.03;
       } else {
         armPose = 'akimbo';
-        emotionIcon = p > 0.4 ? 'question' : 'none';
+        headNod = p > 0.5;
       }
+    }
+
+    // If closeup_speaker, keep listener slightly outside frame so NEVER half-cropped!
+    if (sc.shotType === 'closeup_speaker' && !isSp) {
+      entry.rig.root.visible = false;
     }
 
     entry.rig.root.position.set(posX, posY, posZ);
@@ -846,52 +1139,44 @@ function updateFrame(t) {
       headShake,
       headNod,
       emotionIcon,
-      t: t + entry.idx * 1.3,
+      t: t + entry.idx * 1.1,
     });
 
-    if (!isSpeaker && !headShake) {
-      const dx = speaker.rig.root.position.x - posX;
-      entry.rig.headGroup.rotation.y = Math.sign(dx) * 0.28 + Math.sin(t * 1.4) * 0.05;
+    // Attach requested prop strictly to the speaker!
+    if (isSp && sc.prop !== 'none' && entry.props[sc.prop]) {
+      entry.props[sc.prop].visible = true;
     }
   }
 
-  // Position active 3D prop directly on top of the speaker's hands!
-  pkgMesh.visible = sc.prop === 'package';
-  coffeeMesh.visible = sc.prop === 'coffee';
-  phoneMesh.visible = sc.prop === 'phone';
-  if (sc.prop !== 'none') {
-    const spPos = speaker.rig.root.position;
-    const spRot = speaker.rig.root.rotation.y;
-    const fwdX = Math.sin(spRot) * 0.46;
-    const fwdZ = Math.cos(spRot) * 0.46;
-    const py = spPos.y + 1.32 + Math.sin(t * 5.0) * 0.025;
-    pkgMesh.position.set(spPos.x + fwdX, py, spPos.z + fwdZ);
-    pkgMesh.rotation.y = spRot;
-    coffeeMesh.position.set(spPos.x + fwdX, py + 0.04, spPos.z + fwdZ);
-    phoneMesh.position.set(spPos.x + fwdX, py + 0.08, spPos.z + fwdZ);
-    phoneMesh.rotation.y = spRot;
+  // =========================================================================
+  // TRUE CINEMATIC 9:16 CAMERA FRAMING (ZERO HALF-CROPPED FACES!)
+  // =========================================================================
+  const spPos = speaker.rig.root.position;
+  let camPos, lookAt;
+
+  if (!isTwo || sc.shotType === 'solo_medium') {
+    camPos = new THREE.Vector3(spPos.x * 0.6 + (p - 0.5) * 0.35, 1.85, 4.75 - p * 0.35);
+    lookAt = new THREE.Vector3(spPos.x * 0.85, 1.62, spPos.z);
+  } else if (sc.shotType === 'closeup_speaker') {
+    // Clean centered expressive closeup on ONLY the speaker!
+    const sideSign = spPos.x >= 0 ? -1 : 1;
+    camPos = new THREE.Vector3(spPos.x + sideSign * 0.55, 2.02, 3.35 - p * 0.25);
+    lookAt = new THREE.Vector3(spPos.x, 1.88, spPos.z);
+  } else if (sc.shotType === 'ots_speaker' && listener) {
+    // Classic movie Over-The-Shoulder angle looking across listener onto speaker!
+    const lstPos = listener.rig.root.position;
+    const outX = lstPos.x >= 0 ? lstPos.x + 0.55 : lstPos.x - 0.55;
+    camPos = new THREE.Vector3(outX, 2.06, 2.95 - p * 0.20);
+    lookAt = new THREE.Vector3(spPos.x * 0.85, 1.84, spPos.z);
+  } else if (sc.shotType === 'wide_establishing') {
+    camPos = new THREE.Vector3(Math.sin(p * 1.1) * 0.45, 1.95, 6.75 - p * 0.35);
+    lookAt = new THREE.Vector3(0, 1.48, -0.3);
+  } else {
+    // 'two_shot_faceoff' — full crisp head-to-toe face-to-face shot with generous margins!
+    camPos = new THREE.Vector3((p - 0.5) * 0.28, 1.88, 6.85 - p * 0.25);
+    lookAt = new THREE.Vector3(0, 1.54, 0.10);
   }
 
-  // Dynamic 9:16 cinema camera tracking the action!
-  const spX = speaker.rig.root.position.x;
-  const spZ = speaker.rig.root.position.z;
-  let camPos, lookAt;
-  if (sc.camera === 'tracking_walk') {
-    camPos = new THREE.Vector3(spX * 0.65 - 0.35, 1.85, 5.65 - p * 0.45);
-    lookAt = new THREE.Vector3(spX * 0.80, 1.55, spZ);
-  } else if (sc.camera === 'closeup_speaker') {
-    camPos = new THREE.Vector3(spX * 0.88 + Math.sin(p * 1.4) * 0.22, 2.02, 4.15 - p * 0.25);
-    lookAt = new THREE.Vector3(spX * 0.94, 1.86, spZ);
-  } else if (sc.camera === 'dramatic_zoom') {
-    camPos = new THREE.Vector3(spX * 0.85, 1.98, 4.65 - p * 0.72);
-    lookAt = new THREE.Vector3(spX * 0.92, 1.86, spZ);
-  } else if (sc.camera === 'wide_reveal') {
-    camPos = new THREE.Vector3(Math.sin(p * 1.2) * 0.45, 2.02, 6.85 + p * 0.55);
-    lookAt = new THREE.Vector3(0.25, 1.48, 0);
-  } else {
-    camPos = new THREE.Vector3((p - 0.5) * 0.55, 1.88, 6.15 - p * 0.28);
-    lookAt = new THREE.Vector3(spX * 0.15, 1.52, 0.08);
-  }
   camera.position.copy(camPos);
   camera.lookAt(lookAt);
 }
@@ -899,9 +1184,9 @@ function updateFrame(t) {
 const totalFrames = Math.max(1, Math.ceil(totalDuration * FPS));
 for (let f = 0; f < totalFrames; f++) {
   const t = f / FPS;
-  updateFrame(t);
+  updateFrame(t, f);
   renderer.render(scene, camera);
-  const blob = await new Promise((res) => renderer.domElement.toBlob(res, 'image/jpeg', 0.90));
+  const blob = await new Promise((res) => renderer.domElement.toBlob(res, 'image/jpeg', 0.88));
   const buf = await blob.arrayBuffer();
   await fetch('/frame?i=' + f, { method: 'POST', body: buf });
 }
@@ -911,7 +1196,8 @@ await fetch('/done', { method: 'POST' });
 </html>`;
 }
 
-function buildViralSubtitlesAss(timeline) {
+function buildViralSubtitlesAss(timeline, cast) {
+  const nameById = Object.fromEntries(cast.map((c) => [c.id, c.name]));
   const fmt = (sec) => {
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
@@ -928,14 +1214,19 @@ function buildViralSubtitlesAss(timeline) {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    'Style: Viral,DejaVu Sans,44,&H0000F2FF,&H00FFFFFF,&H00120A05,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,42,42,170,1',
+    'Style: Viral,DejaVu Sans,42,&H0000F2FF,&H00FFFFFF,&H00120A05,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,38,38,165,1',
+    'Style: SpeakerTag,DejaVu Sans,30,&H00FFFFFF,&H00FFFFFF,&H00120A05,&H90000000,-1,0,0,0,100,100,0,0,1,3,1,2,38,38,245,1',
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ];
 
   for (const sc of timeline) {
-    const words = sc.narration.split(/\s+/).filter(Boolean);
+    const speakerLabel = sc.voiceSpeaker !== 'Narator' ? nameById[sc.voiceSpeaker] || sc.voiceSpeaker : null;
+    if (speakerLabel) {
+      lines.push(`Dialogue: 1,${fmt(sc.start)},${fmt(sc.end)},SpeakerTag,,0,0,0,,{\\c&H0066FF&}${speakerLabel}:`);
+    }
+    const words = sc.text.split(/\s+/).filter(Boolean);
     if (!words.length) continue;
     const chunks = [];
     for (let i = 0; i < words.length; i += 4) {
@@ -958,7 +1249,7 @@ async function sendTelegramVideo(token, chatId, videoPath, caption) {
   form.append('chat_id', String(chatId));
   form.append('caption', caption);
   form.append('supports_streaming', 'true');
-  form.append('video', new Blob([bytes], { type: 'video/mp4' }), 'anshel-3d-story.mp4');
+  form.append('video', new Blob([bytes], { type: 'video/mp4' }), 'anshel-3d-episode.mp4');
 
   const res = await fetch(`https://api.telegram.org/bot${token}/sendVideo`, {
     method: 'POST',
@@ -972,22 +1263,23 @@ async function sendTelegramVideo(token, chatId, videoPath, caption) {
   return data.result.message_id;
 }
 
-const sandbox = await mkdtemp(join(tmpdir(), 'anshel-threejs-'));
+const sandbox = await mkdtemp(join(tmpdir(), 'anshel-threejs-ep-'));
 const framesDir = join(sandbox, 'frames');
 await mkdir(framesDir, { recursive: true });
 
 try {
-  console.log(`[1/4] Menulis skrip & cast modular Three.js untuk topik: "${topic}"...`);
-  const story = await generateThreeJsStory(topic);
+  console.log(`[1/4] Menulis skrip episode 9-adegan (~60 dtk) untuk topik: "${topic}"...`);
+  const story = await generateEpisodeScript(topic);
+  const locsUsed = Array.from(new Set(story.scenes.map((s) => s.location))).join(', ');
   console.log(
-    `[1/4] Judul: "${story.title}" | Setting: ${story.setting} | Cast: ${story.cast.map((c) => `${c.name}(${c.hairStyle})`).join(', ')}`
+    `[1/4] Judul: "${story.title}" | Lokasi: [${locsUsed}] | Cast: ${story.cast.map((c) => `${c.name}(${c.voiceName})`).join(', ')}`
   );
 
-  console.log('[2/4] Mensintesis dubbing Google AI Voice (gemini-3.8-flash-tts)...');
-  const fullNarration = story.scenes.map((s) => s.narration).join(' ... ');
-  const tts = await synthesizeGoogleAiVoice(fullNarration, sandbox);
+  console.log('[2/4] Mensintesis dubbing Multi-Speaker Google AI Voice (gemini-3.8-flash-tts)...');
+  const tts = await synthesizeMultiSpeakerVoice(story, sandbox);
 
-  const weights = story.scenes.map((s) => Math.max(6, s.narration.split(/\s+/).length));
+  // Align each scene's start/end accurately to actual spoken text length
+  const weights = story.scenes.map((s) => Math.max(15, s.text.length));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const totalDuration = tts.duration + 0.5;
   let cursor = 0;
@@ -999,7 +1291,7 @@ try {
   });
 
   console.log(`[3/4] Merender animasi 3D Three.js (${Math.ceil(totalDuration * RENDER_FPS)} frame @ ${RENDER_FPS}fps)...`);
-  const stageHtml = buildStageHtml(story, timeline, totalDuration);
+  const stageHtml = buildStageHtml(story, timeline, totalDuration, tts.envelope);
   const mime = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript' };
 
   let frameCount = 0;
@@ -1069,19 +1361,19 @@ try {
   const renderTimeout = setTimeout(() => {
     chromeProc.kill('SIGKILL');
     doneResolve();
-  }, 180_000);
+  }, 300_000);
 
   await donePromise;
   clearTimeout(renderTimeout);
   chromeProc.kill('SIGKILL');
   server.close();
 
-  if (frameCount < 15) {
+  if (frameCount < 24) {
     throw new Error(`Render Three.js gagal, hanya menghasilkan ${frameCount} frame.`);
   }
   console.log(`[3/4] Render 3D selesai: ${frameCount} frame!`);
 
-  // Save 1 sample frame from the midpoint of each scene for thorough visual QA
+  // Save sample frames across the episode for visual QA
   for (let s = 0; s < timeline.length; s++) {
     const midSec = timeline[s].start + timeline[s].duration * 0.5;
     const midFrame = Math.min(frameCount - 1, Math.max(0, Math.floor(midSec * RENDER_FPS)));
@@ -1089,22 +1381,22 @@ try {
     if (existsSync(fPath)) await writeFile(join(outDir, `preview-frame-${s}.jpg`), await readFile(fPath));
   }
 
-  console.log('[4/4] Menggabungkan video Three.js + Google AI Voice + musik latar + subtitle viral...');
+  console.log('[4/4] Menggabungkan video Three.js + Multi-Speaker Google AI Voice + musik latar + subtitle viral...');
   const mixedAudio = join(sandbox, 'mixed.aac');
   const bgExpr =
-    '0.025*sin(2*PI*261.63*t)*pow(0.5+0.5*sin(2*PI*1.5*t),2)+0.018*sin(2*PI*329.63*t)+0.014*sin(2*PI*392*t)';
+    '0.020*sin(2*PI*261.63*t)*pow(0.5+0.5*sin(2*PI*1.2*t),2)+0.014*sin(2*PI*329.63*t)+0.011*sin(2*PI*392*t)';
   await execFileAsync('ffmpeg', [
     '-v', 'error', '-y',
     '-i', tts.wavPath,
     '-f', 'lavfi', '-t', totalDuration.toFixed(2),
     '-i', `aevalsrc='${bgExpr}':s=44100`,
-    '-filter_complex', '[0:a]volume=1.22[v];[1:a]lowpass=f=850,volume=0.25[bg];[v][bg]amix=inputs=2:duration=first:dropout_transition=2[out]',
+    '-filter_complex', '[0:a]volume=1.28[v];[1:a]lowpass=f=800,volume=0.18[bg];[v][bg]amix=inputs=2:duration=first:dropout_transition=2[out]',
     '-map', '[out]', '-c:a', 'aac', '-b:a', '160k',
     mixedAudio,
   ]);
 
   const assPath = join(sandbox, 'subtitles.ass');
-  await writeFile(assPath, buildViralSubtitlesAss(timeline));
+  await writeFile(assPath, buildViralSubtitlesAss(timeline, story.cast));
 
   const outputMp4 = join(outDir, 'video.mp4');
   await execFileAsync('ffmpeg', [
@@ -1125,9 +1417,10 @@ try {
     topic,
     title: story.title,
     caption: story.caption,
-    setting: story.setting,
-    cast: story.cast.map((c) => c.name),
-    engine: 'Three.js 3D Pixar Studio + Google AI Gemini 3.8 TTS',
+    locations: Array.from(new Set(story.scenes.map((s) => s.location))),
+    cast: story.cast.map((c) => `${c.name} (${c.voiceName})`),
+    multiSpeaker: tts.multiSpeaker,
+    engine: 'Three.js Multi-Location Episode Studio + Multi-Speaker Google AI Voice',
     durationSeconds: Number(totalDuration.toFixed(1)),
     artifactRunId: env.GITHUB_RUN_ID || null,
     status: 'pending_approval',
@@ -1153,11 +1446,11 @@ try {
       galihToken,
       env.TELEGRAM_CHAT_ID,
       outputMp4,
-      `🎬 Video Animasi 3D Three.js + Google AI Voice beres, Bos! (${metadata.durationSeconds} dtk)\nTopik: ${topic}`
+      `🎬 Episode Animasi 3D Three.js (Multi-Lokasi + Multi-Suara Google AI Voice) beres, Bos! (${metadata.durationSeconds} dtk)\nTopik: ${topic}`
     );
 
     const hanaText = [
-      `Halo Bos Dika! Video animasi 3D Three.js dari Galih udah siap nih (ID: ${releaseId}).`,
+      `Halo Bos Dika! Episode animasi 3D Three.js (${metadata.durationSeconds} dtk) dari Galih udah siap nih (ID: ${releaseId}).`,
       '',
       `📌 Usulan Judul:`,
       metadata.title,
@@ -1165,7 +1458,7 @@ try {
       `📝 Caption:`,
       metadata.caption,
       '',
-      `Gimana Bos, udah oke buat langsung Hana rilis ke sosmed, atau mau ganti judul dulu?`,
+      `Gimana Bos, udah cocok buat langsung Hana rilis ke sosmed, atau mau ganti judul dulu?`,
     ].join('\n');
 
     await sendOfficeBotMessage(env, bots.configured.includes('social') ? 'social' : 'management', hanaText, {
@@ -1180,7 +1473,7 @@ try {
         ],
       },
     });
-    console.log('[4/4] Video Three.js terkirim oleh Galih & approval card terkirim oleh Hana!');
+    console.log('[4/4] Episode Three.js terkirim oleh Galih & approval card terkirim oleh Hana!');
   }
 } finally {
   await rm(sandbox, { recursive: true, force: true });
