@@ -7,8 +7,9 @@ on:
         description: 'ID rilis video yang disetujui Bos Dika'
         required: true
       artifact_run_id:
-        description: 'GitHub Actions Run ID dari render video'
-        required: true
+        description: 'GitHub Actions Run ID (kosongkan jika video dikirim dari Telegram/Google Flow)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -42,7 +43,8 @@ jobs:
       - name: Install runtime dependencies
         run: npm ci --omit=dev
 
-      - name: Download rendered MP4 artifact
+      - name: Download rendered MP4 artifact (if run-id provided)
+        if: github.event.inputs.artifact_run_id != ''
         uses: actions/download-artifact@v4
         with:
           name: anshel-3d-video

@@ -136,35 +136,116 @@ async function handleVideoStudioCommands(update: any, division: string) {
     }
   }
 
-  // 2. Owner text commands: /buatvideo <topik> or /judul <id> <judul baru>
+  // 2. Owner video upload (e.g. rendered from Google Flow) -> Hana immediately prepares Title + Approval Card!
   const msg = update?.message;
-  if (!msg || msg.from?.is_bot !== false || String(msg.from?.id) !== ownerId || typeof msg.text !== 'string') {
+  if (!msg || msg.from?.is_bot !== false || String(msg.from?.id) !== ownerId) {
     return { handled: false };
   }
-  const text = msg.text.trim();
   const isGroup = ['group', 'supergroup'].includes(msg.chat?.type);
-
-  // Only let primary management listener handle group commands to avoid duplicates
   if (isGroup && division !== 'management') {
     return { handled: false };
   }
+
+  if (msg.video?.file_id) {
+    const hanaDiv = divisions.includes('social') ? 'social' : 'management';
+    const rawCaption = String(msg.caption || '').trim();
+    const releaseId = Math.random().toString(16).slice(2, 10);
+    let title = rawCaption ? rawCaption.slice(0, 75) : 'Cerita Lucu Hari Ini yang Bikin Ngakak #Shorts';
+    let caption = rawCaption
+      ? `${rawCaption}\n\n#aivideo #animasi #shorts #lucu`
+      : 'Gimana menurut kalian endingnya? Tulis di komentar ya! #aivideo #animasi #shorts #lucu';
+
+    if (env.GEMINI_API_KEY) {
+      try {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [{
+                  text: `Buatkan judul viral YouTube Shorts/TikTok (maks 65 karakter) dan caption santai + 4 hashtag (#aivideo #animasi #shorts) dalam bahasa Indonesia untuk video animasi 3D dengan catatan: "${rawCaption || 'animasi 3D komedi keseharian Indonesia'}". Balas HANYA JSON: {"title":"...","caption":"..."}`,
+                }],
+              }],
+              generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 300 },
+            }),
+            signal: AbortSignal.timeout(12_000),
+          }
+        ).then((r) => r.json());
+        const txt = gRes?.candidates?.[0]?.content?.parts?.find((p: any) => typeof p?.text === 'string')?.text;
+        if (txt) {
+          const parsed = JSON.parse(txt);
+          if (parsed?.title) title = String(parsed.title).trim().slice(0, 95);
+          if (parsed?.caption) caption = String(parsed.caption).trim().slice(0, 600);
+        }
+      } catch {
+        // use clean fallback title/caption
+      }
+    }
+
+    const release = {
+      id: releaseId,
+      topic: rawCaption || 'Google Flow 3D Video',
+      title,
+      caption,
+      telegramFileId: msg.video.file_id,
+      telegramBotDivision: division,
+      status: 'pending_approval',
+      createdAt: Date.now(),
+    };
+    await settingPool.query(
+      'INSERT INTO anshel.setting(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+      [`video_release:${releaseId}`, JSON.stringify(release)]
+    );
+
+    const hanaText = [
+      `Video Google Flow udah Hana terima ya Bos! (ID: ${releaseId})`,
+      '',
+      `📌 Usulan Judul:`,
+      title,
+      '',
+      `📝 Caption:`,
+      caption,
+      '',
+      `Judul & videonya udah oke buat langsung Hana upload ke sosmed (YouTube Shorts / TikTok / Reels)?`,
+    ].join('\n');
+
+    await sendOfficeBotMessage(env, hanaDiv, hanaText, {
+      replyTo: msg.message_id,
+      replyMarkup: {
+        inline_keyboard: [
+          [
+            { text: '✅ Setujui & Upload', callback_data: `vid:approve:${releaseId}` },
+            { text: '✏️ Ganti Judul', callback_data: `vid:rename:${releaseId}` },
+          ],
+          [{ text: '❌ Tolak / Batal', callback_data: `vid:reject:${releaseId}` }],
+        ],
+      },
+    });
+    return { handled: true, mode: 'flow-video-received', releaseId };
+  }
+
+  if (typeof msg.text !== 'string') {
+    return { handled: false };
+  }
+  const text = msg.text.trim();
 
   const makeVideoMatch = /^\/buatvideo(?:@\w+)?\s+(.{3,200})$/i.exec(text)
     || /^(?:galih|video)[,:\s]+(?:tolong\s+)?(?:buat|bikin|bikinin|render|generate)\s+video\s+(?:tentang\s+|soal\s+)?(.{3,200})$/i.exec(text);
   if (makeVideoMatch) {
     const topic = makeVideoMatch[1].trim();
-    const voice = /\b(?:cewek|perempuan|wanita|gadis)\b/i.test(topic) ? 'female' : 'male';
-    const dispatched = await dispatchGitHubWorkflow('anshel-video-studio.yml', { topic, voice });
+    const dispatched = await dispatchGitHubWorkflow('anshel-video-studio.yml', { topic });
     const galihDiv = divisions.includes('video') ? 'video' : 'management';
     const reply = dispatched.ok
-      ? `Siap Bos! Gas masuk studio 3D Three.js buat render video tentang "${topic}" (VO neural ${voice === 'female' ? 'cewek' : 'cowok'}). Tunggu sekitar 1-2 menit, begitu beres langsung aku kirim MP4-nya ke grup biar Hana siapin judul & approval-nya!`
-      : `Siap Bos, topik "${topic}" sudah masuk, tapi trigger studio render lagi belum kebuka (${dispatched.status || dispatched.reason}).`;
+      ? `Siap Bos! Aku lagi susunin Paket Produksi Google Flow (Omni 1.2 Flash · gaya @TinyFabelWorld) untuk topik "${topic}". Tunggu ~15 detik ya, nanti tinggal copy-paste ke Google Flow!`
+      : `Siap Bos, topik "${topic}" sudah masuk, tapi trigger studio lagi belum kebuka (${dispatched.status || dispatched.reason}).`;
     if (isGroup) {
       await sendOfficeBotMessage(env, galihDiv, reply, { replyTo: msg.message_id });
     } else {
       await sendOfficeBotPersonalDM(env, galihDiv, reply);
     }
-    return { handled: true, mode: 'video-render-dispatched', topic };
+    return { handled: true, mode: 'flow-pack-dispatched', topic };
   }
 
   const renameMatch = /^\/judul(?:@\w+)?\s+([a-f0-9]{6,12})\s+(.{3,100})$/i.exec(text);

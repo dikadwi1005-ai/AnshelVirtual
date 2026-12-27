@@ -1,28 +1,24 @@
-name: Anshel Video Studio - Three.js 3D Generator (Galih)
+name: Anshel Video Studio - Google Flow Director (Galih)
 
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Topik video 3D Three.js'
+        description: 'Topik cerita video animasi 3D gaya TinyFabelWorld'
         required: true
-        default: 'Kenapa kantor virtual pakai tim AI bisa bikin kerjaan jauh lebih cepat'
+        default: 'Paket COD Bu Endang nyasar ke rumah tetangga yang pelit'
       voice:
-        description: 'Gender suara voice-over (male / female)'
+        description: 'Preferensi suara (opsional)'
         required: false
         default: 'male'
-        type: choice
-        options:
-          - male
-          - female
 
 permissions:
   contents: read
 
 jobs:
-  render-3d-video:
+  flow-pack:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 4
     env:
       NODE_OPTIONS: '--dns-result-order=ipv4first'
       DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
@@ -31,7 +27,6 @@ jobs:
       TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
       TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
       VIDEO_TOPIC: ${{ github.event.inputs.topic }}
-      VIDEO_VOICE: ${{ github.event.inputs.voice || 'male' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,25 +35,8 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
-      - name: Install Node runtime deps & Playwright Chromium
-        run: |
-          npm ci --omit=dev
-          npm install --no-save playwright
-          npx playwright install chromium
+      - name: Install runtime dependencies
+        run: npm ci --omit=dev
 
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          ffmpeg -version | head -n 1
-
-      - name: Render Bespoke Three.js 3D Video + Google AI Voice & Send to Telegram
-        run: node scripts/generate-threejs-video.mjs
-
-      - name: Upload rendered MP4 artifact for Hana publisher
-        uses: actions/upload-artifact@v4
-        with:
-          name: anshel-3d-video
-          path: |
-            dist-video/video.mp4
-            dist-video/metadata.json
-          retention-days: 7
+      - name: Generate Google Flow (Omni 1.2 Flash) Production Pack & Send to Telegram
+        run: node scripts/generate-flow-pack.mjs

@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import pg from 'pg';
 import { configuredOfficeBots, sendOfficeBotMessage } from '../server/telegram-office.ts';
 
@@ -24,6 +24,19 @@ if (!row) {
 }
 const release = JSON.parse(row.value);
 const mp4Path = resolve('dist-video/video.mp4');
+if (!existsSync(mp4Path) && release.telegramFileId && env.TELEGRAM_BOT_TOKENS_JSON) {
+  const bots = configuredOfficeBots(env);
+  const token = bots.parsed[release.telegramBotDivision || 'management'] || bots.parsed.management;
+  const info = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(release.telegramFileId)}`).then((r) => r.json());
+  const filePath = info?.result?.file_path;
+  if (!info?.ok || !filePath) {
+    throw new Error(`Gagal mengambil file video dari Telegram: ${info?.description || 'unknown'}`);
+  }
+  const fileRes = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
+  if (!fileRes.ok) throw new Error(`Gagal download video dari Telegram HTTP ${fileRes.status}`);
+  await mkdir(dirname(mp4Path), { recursive: true });
+  await writeFile(mp4Path, Buffer.from(await fileRes.arrayBuffer()));
+}
 if (!existsSync(mp4Path)) {
   throw new Error(`File video tidak ditemukan di ${mp4Path}`);
 }
