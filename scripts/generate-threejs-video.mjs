@@ -1245,22 +1245,32 @@ function buildViralSubtitlesAss(timeline, cast) {
 
 async function sendTelegramVideo(token, chatId, videoPath, caption) {
   const bytes = await readFile(videoPath);
-  const form = new FormData();
-  form.append('chat_id', String(chatId));
-  form.append('caption', caption);
-  form.append('supports_streaming', 'true');
-  form.append('video', new Blob([bytes], { type: 'video/mp4' }), 'anshel-3d-episode.mp4');
+  let lastErr;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const form = new FormData();
+      form.append('chat_id', String(chatId));
+      form.append('caption', caption);
+      form.append('supports_streaming', 'true');
+      form.append('video', new Blob([bytes], { type: 'video/mp4' }), 'anshel-3d-episode.mp4');
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendVideo`, {
-    method: 'POST',
-    body: form,
-    signal: AbortSignal.timeout(90_000),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.ok) {
-    throw new Error(`Telegram sendVideo gagal: ${data?.description || res.status}`);
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendVideo`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(120_000),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        throw new Error(`Telegram sendVideo gagal: ${data?.description || res.status}`);
+      }
+      return data.result.message_id;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[telegram] sendVideo attempt ${attempt} gagal:`, err instanceof Error ? err.message : String(err));
+      if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 2500));
+    }
   }
-  return data.result.message_id;
+  throw lastErr || new Error('Telegram sendVideo gagal setelah 3 percobaan.');
 }
 
 const sandbox = await mkdtemp(join(tmpdir(), 'anshel-threejs-ep-'));
@@ -1361,7 +1371,7 @@ try {
   const renderTimeout = setTimeout(() => {
     chromeProc.kill('SIGKILL');
     doneResolve();
-  }, 300_000);
+  }, 420_000);
 
   await donePromise;
   clearTimeout(renderTimeout);
