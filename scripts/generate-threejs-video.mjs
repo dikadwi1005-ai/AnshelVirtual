@@ -25,23 +25,34 @@ const W = 720;
 const H = 1280;
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
-const DIRECTOR_MODEL = 'gemini-3.8-flash';
+const SCRIPT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.7-flash'];
+const SCENE_MODELS = ['gemini-3.7-flash', 'gemini-3.5-flash-lite'];
 const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 
 await mkdir(outDir, { recursive: true });
 
-async function geminiJson(model, body, timeoutMs = 45_000) {
-  const res = await fetch(`${GEMINI_BASE}${model}:generateContent?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error(`Gemini ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
+async function geminiJson(modelOrList, body, timeoutMs = 60_000) {
+  const models = Array.isArray(modelOrList) ? modelOrList : [modelOrList];
+  let lastErr;
+  for (const model of models) {
+    try {
+      const res = await fetch(`${GEMINI_BASE}${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(`Gemini ${model} HTTP ${res.status}: ${data?.error?.message || 'unknown'}`);
+      }
+      return data;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[gemini] ${model} failed:`, err instanceof Error ? err.message : String(err));
+    }
   }
-  return data;
+  throw lastErr || new Error('Semua model Gemini gagal merespons.');
 }
 
 function extractText(data) {
@@ -67,14 +78,14 @@ async function generateViralScript(videoTopic) {
     '{"title":"Judul viral maks 68 karakter","caption":"Caption seru 1-2 kalimat + 4 hashtag","palette":["#090d1a","#38bdf8","#f59e0b"],"beats":[{"narration":"...","voiceStyle":"...","visualAction":"...","onScreenStat":"OPSIONAL 2-3 KATA"}]}',
   ].join('\n');
 
-  const data = await geminiJson(DIRECTOR_MODEL, {
+  const data = await geminiJson(SCRIPT_MODELS, {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.85,
       maxOutputTokens: 2048,
       responseMimeType: 'application/json',
     },
-  });
+  }, 45_000);
 
   const parsed = JSON.parse(extractText(data));
   if (!parsed?.title || !Array.isArray(parsed.beats) || parsed.beats.length < 3) {
@@ -203,7 +214,7 @@ async function generateBespokeThreeJsScene(script, timeline, totalDuration, repa
       ].join('\n');
 
   const data = await geminiJson(
-    DIRECTOR_MODEL,
+    SCENE_MODELS,
     {
       contents: [{ role: 'user', parts: [{ text: directorPrompt }] }],
       generationConfig: {
@@ -211,7 +222,7 @@ async function generateBespokeThreeJsScene(script, timeline, totalDuration, repa
         maxOutputTokens: 8192,
       },
     },
-    60_000
+    90_000
   );
 
   let code = extractText(data);
