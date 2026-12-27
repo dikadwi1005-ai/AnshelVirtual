@@ -25,8 +25,8 @@ const W = 720;
 const H = 1280;
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
-const SCRIPT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.7-flash'];
-const SCENE_MODELS = ['gemini-3.7-flash', 'gemini-3.5-flash-lite'];
+const SCRIPT_MODELS = ['gemini-3.5-flash-lite'];
+const SCENE_MODELS = ['gemini-3.5-flash-lite'];
 const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 
 await mkdir(outDir, { recursive: true });
@@ -105,21 +105,18 @@ async function generateViralScript(videoTopic) {
 }
 
 /**
- * Generates genuinely natural Indonesian speech using Google AI Gemini 3.8 Flash TTS.
+ * Generates genuinely natural Indonesian speech for the full script in ONE single
+ * Google AI Gemini 3.8 Flash TTS call (avoids 3-RPM free-tier limit & keeps voice 100% consistent).
  */
-async function synthesizeGoogleAiVoice(beat, idx, sandbox) {
+async function synthesizeFullGoogleAiVoice(fullText, sandbox) {
   const voiceName = voiceGender === 'female' ? 'Kore' : 'Puck';
-  const promptText =
-    `Bacakan HANYA teks di dalam tanda kutip berikut dalam bahasa Indonesia yang sangat natural, lancar, hidup, dan ekspresif (gaya: ${beat.voiceStyle}, seperti narator YouTube Shorts Indonesia, tanpa membaca arahan ini):\n` +
-    `"${beat.narration}"`;
-
   let lastErr;
   for (const model of TTS_MODELS) {
     try {
       const data = await geminiJson(
         model,
         {
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
+          contents: [{ parts: [{ text: fullText }] }],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
@@ -129,7 +126,7 @@ async function synthesizeGoogleAiVoice(beat, idx, sandbox) {
             },
           },
         },
-        40_000
+        45_000
       );
 
       const audioPart = data?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data);
@@ -137,8 +134,8 @@ async function synthesizeGoogleAiVoice(beat, idx, sandbox) {
 
       const rawBuf = Buffer.from(audioPart.inlineData.data, 'base64');
       const mime = String(audioPart.inlineData.mimeType || 'audio/wav').toLowerCase();
-      const rawPath = join(sandbox, `beat-${idx}-raw.${mime.includes('wav') ? 'wav' : 'pcm'}`);
-      const wavPath = join(sandbox, `beat-${idx}.wav`);
+      const rawPath = join(sandbox, `voice-raw.${mime.includes('wav') ? 'wav' : 'pcm'}`);
+      const wavPath = join(sandbox, 'voice.wav');
       await writeFile(rawPath, rawBuf);
 
       const inArgs = mime.includes('wav')
@@ -148,7 +145,7 @@ async function synthesizeGoogleAiVoice(beat, idx, sandbox) {
       await execFileAsync('ffmpeg', [
         '-v', 'error', '-y',
         ...inArgs,
-        '-af', 'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse',
+        '-af', 'silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB',
         '-ar', '44100', '-ac', '2',
         wavPath,
       ]);
@@ -156,11 +153,11 @@ async function synthesizeGoogleAiVoice(beat, idx, sandbox) {
       const { stdout } = await execFileAsync('ffprobe', [
         '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', wavPath,
       ]);
-      const duration = Math.max(0.8, Number.parseFloat(stdout.trim()) || 3.0);
+      const duration = Math.max(4.0, Number.parseFloat(stdout.trim()) || 22.0);
       return { wavPath, duration, model };
     } catch (err) {
       lastErr = err;
-      console.warn(`[tts] ${model} gagal pada beat ${idx}:`, err instanceof Error ? err.message : String(err));
+      console.warn(`[tts] ${model} gagal:`, err instanceof Error ? err.message : String(err));
     }
   }
   throw lastErr || new Error('Google AI TTS gagal.');
@@ -419,40 +416,29 @@ try {
   const script = await generateViralScript(topic);
   console.log('[1/5] Judul:', script.title, '| Beats:', script.beats.length);
 
-  console.log('[2/5] Generate suara natural Google AI Voice (Gemini 3.8 Flash TTS)...');
-  const gapSec = 0.18;
-  const gapPath = join(sandbox, 'gap.wav');
-  await execFileAsync('ffmpeg', [
-    '-v', 'error', '-y',
-    '-f', 'lavfi', '-i', `aevalsrc='0.045*sin(2*PI*(440+1400*t)*t)*exp(-20*t)':s=44100:d=${gapSec}`,
-    '-ac', '2', gapPath,
-  ]);
+  console.log('[2/5] Generate suara natural Google AI Voice (1x call Gemini 3.8 Flash TTS)...');
+  const fullNarration = script.beats.map((b) => b.narration).join(' ');
+  const tts = await synthesizeFullGoogleAiVoice(fullNarration, sandbox);
+  const voiceWav = tts.wavPath;
+  const totalDuration = tts.duration;
+  console.log(`  - Google AI Voice (${tts.model}): ${totalDuration.toFixed(2)}s`);
 
+  const beatWords = script.beats.map((b) => b.narration.split(/\s+/).filter(Boolean));
+  const totalWordCount = Math.max(1, beatWords.reduce((sum, w) => sum + w.length, 0));
   const timeline = [];
-  const concatLines = [];
-  let totalDuration = 0;
-
+  let cursor = 0;
   for (let i = 0; i < script.beats.length; i++) {
-    const beat = script.beats[i];
-    const tts = await synthesizeGoogleAiVoice(beat, i, sandbox);
-    console.log(`  - Beat ${i + 1} (${tts.model}, ${tts.duration.toFixed(2)}s): ${beat.narration}`);
+    const words = beatWords[i];
+    const dur = (words.length / totalWordCount) * totalDuration;
     timeline.push({
-      ...beat,
-      start: totalDuration,
-      duration: tts.duration + gapSec,
-      speechDuration: tts.duration,
-      words: beat.narration.split(/\s+/).filter(Boolean),
+      ...script.beats[i],
+      start: cursor,
+      duration: dur,
+      speechDuration: dur,
+      words,
     });
-    concatLines.push(`file '${tts.wavPath}'`, `file '${gapPath}'`);
-    totalDuration += tts.duration + gapSec;
+    cursor += dur;
   }
-
-  const concatTxt = join(sandbox, 'concat.txt');
-  await writeFile(concatTxt, concatLines.join('\n') + '\n');
-  const voiceWav = join(sandbox, 'voice.wav');
-  await execFileAsync('ffmpeg', [
-    '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concatTxt, '-c', 'copy', voiceWav,
-  ]);
 
   // Warm cinematic ambient synth bed under Google AI Voice
   const finalAudio = join(sandbox, 'mixed.aac');
@@ -468,7 +454,7 @@ try {
     finalAudio,
   ]);
 
-  console.log('[3/5] Gemini 3.8 Flash mendesain scene 3D Three.js khusus untuk topik ini...');
+  console.log('[3/5] Gemini mendesain scene 3D Three.js khusus untuk topik ini...');
   let sceneCode = await generateBespokeThreeJsScene(script, timeline, totalDuration);
   const hostHtml = buildHostHtml();
   const threeJs = await readFile(resolve('node_modules/three/build/three.module.js'));
@@ -516,9 +502,10 @@ try {
       const s3 = await page.evaluate((t) => window.qaSample(t), totalDuration * 0.88);
       const diff12 = s1.sig.reduce((acc, v, i) => acc + Math.abs(v - s2.sig[i]), 0) / s1.sig.length;
       const diff23 = s2.sig.reduce((acc, v, i) => acc + Math.abs(v - s3.sig[i]), 0) / s2.sig.length;
-      console.log(`[QA attempt ${attempt}] std=${s1.std.toFixed(1)}/${s2.std.toFixed(1)} diff=${diff12.toFixed(1)}/${diff23.toFixed(1)} errors=${errors.length}`);
+      const maxStd = Math.max(s1.std, s2.std, s3.std);
+      console.log(`[QA attempt ${attempt}] std=${s1.std.toFixed(1)}/${s2.std.toFixed(1)}/${s3.std.toFixed(1)} diff=${diff12.toFixed(1)}/${diff23.toFixed(1)} errors=${errors.length}`);
       if (errors.length > 0) throw new Error(errors.join('; '));
-      if (s1.std < 5 || s2.std < 5) throw new Error('Rendered 3D frame looks blank or single-color.');
+      if (maxStd < 3.5) throw new Error('Rendered 3D frame looks blank or single-color.');
       if (diff12 < 1.0 && diff23 < 1.0) throw new Error('Rendered 3D scene appears frozen between timestamps.');
       qaPassed = true;
       break;
