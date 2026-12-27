@@ -953,8 +953,56 @@ export function createPixarCharacter(THREE, opts = {}) {
     headGroup.add(visor);
   }
 
-  function setPose({ expression = 'happy', talking = 0, wave = false, t = 0 } = {}) {
-    bodyGroup.position.y = 0.84 + Math.sin(t * 2.4) * 0.012;
+  // === FLOATING 3D COMIC EMOTION ICONS ABOVE HEAD ===
+  const iconGroup = new THREE.Group();
+  iconGroup.position.set(0, 0.68, 0.05);
+  headGroup.add(iconGroup);
+
+  const exclMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#b91c1c', emissiveIntensity: 0.25, roughness: 0.3 });
+  const iconExcl = new THREE.Group();
+  const exclBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.14, 8, 12), exclMat);
+  exclBar.position.y = 0.09;
+  const exclDot = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), exclMat);
+  exclDot.position.y = -0.05;
+  iconExcl.add(exclBar, exclDot);
+  iconExcl.visible = false;
+  iconGroup.add(iconExcl);
+
+  const questMat = new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.25, roughness: 0.3 });
+  const iconQuest = new THREE.Group();
+  const qArc = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.026, 10, 20, Math.PI * 1.35), questMat);
+  qArc.position.y = 0.13;
+  qArc.rotation.z = -0.35;
+  const qDot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), questMat);
+  qDot.position.y = -0.03;
+  iconQuest.add(qArc, qDot);
+  iconQuest.visible = false;
+  iconGroup.add(iconQuest);
+
+  const iconAngry = new THREE.Group();
+  const angMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#991b1b', emissiveIntensity: 0.3, roughness: 0.3 });
+  for (let a = 0; a < 4; a++) {
+    const spike = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.08, 6, 10), angMat);
+    const angle = (a / 4) * Math.PI * 2 + Math.PI / 4;
+    spike.position.set(Math.cos(angle) * 0.06, 0.06 + Math.sin(angle) * 0.06, 0);
+    spike.rotation.z = angle;
+    iconAngry.add(spike);
+  }
+  iconAngry.visible = false;
+  iconGroup.add(iconAngry);
+
+  function setPose({
+    expression = 'happy',
+    talking = 0,
+    wave = false,
+    armPose = 'idle',
+    walkSpeed = 0,
+    bodyLean = 0,
+    headShake = false,
+    headNod = false,
+    emotionIcon = 'none',
+    t = 0,
+  } = {}) {
     headGroup.rotation.y = Math.sin(t * 1.1) * 0.05;
     headGroup.rotation.z = Math.cos(t * 0.9) * 0.022;
 
@@ -985,17 +1033,89 @@ export function createPixarCharacter(THREE, opts = {}) {
       openMouth.visible = false;
     }
 
-    if (wave) {
+    // Body lean & head acting
+    bodyGroup.rotation.x = bodyLean;
+    if (headShake) {
+      headGroup.rotation.y = Math.sin(t * 14) * 0.28;
+    } else if (headNod) {
+      headGroup.rotation.x = Math.sin(t * 10) * 0.16;
+    } else {
+      headGroup.rotation.x = -bodyLean * 0.4;
+    }
+
+    // Leg walk / run cycle
+    if (walkSpeed > 0.05) {
+      const stride = Math.sin(t * (6.5 + walkSpeed * 3.5)) * Math.min(0.65, 0.35 + walkSpeed * 0.25);
+      legs[0].rotation.x = stride;
+      legs[1].rotation.x = -stride;
+      bodyGroup.position.y = 0.84 + Math.abs(Math.sin(t * (6.5 + walkSpeed * 3.5))) * 0.045;
+    } else {
+      legs[0].rotation.x = 0;
+      legs[1].rotation.x = 0;
+      bodyGroup.position.y = 0.84 + Math.sin(t * 2.4) * 0.012;
+    }
+
+    // Expressive arm poses!
+    const pose = wave ? 'wave' : armPose;
+    if (pose === 'wave') {
       leftArm.shoulder.rotation.set(-0.22, 0, -2.18);
-      leftArm.elbow.rotation.set(-0.35, 0, -0.22 + Math.sin(t * 8) * 0.22);
+      leftArm.elbow.rotation.set(-0.35, 0, -0.22 + Math.sin(t * 9) * 0.24);
       rightArm.shoulder.rotation.set(-0.18, 0, 0.16);
       rightArm.elbow.rotation.set(-0.48, 0, -0.08);
+    } else if (pose === 'hold_box') {
+      // Both arms bent forward holding a 3D package/prop
+      leftArm.shoulder.rotation.set(-0.78, 0.24, -0.10);
+      leftArm.elbow.rotation.set(-0.72, 0, 0.20);
+      rightArm.shoulder.rotation.set(-0.78, -0.24, 0.10);
+      rightArm.elbow.rotation.set(-0.72, 0, -0.20);
+    } else if (pose === 'hands_up') {
+      // Shocked / panicked hands raised high!
+      const jitter = Math.sin(t * 16) * 0.10;
+      leftArm.shoulder.rotation.set(-0.4, 0, -2.35 + jitter);
+      leftArm.elbow.rotation.set(-0.45, 0, -0.25);
+      rightArm.shoulder.rotation.set(-0.4, 0, 2.35 - jitter);
+      rightArm.elbow.rotation.set(-0.45, 0, 0.25);
+    } else if (pose === 'point') {
+      // Expressive pointing/arguing gesture
+      const jab = Math.sin(t * 11) * 0.16;
+      leftArm.shoulder.rotation.set(-1.15 + jab, 0.18, -0.15);
+      leftArm.elbow.rotation.set(-0.22, 0, 0.05);
+      rightArm.shoulder.rotation.set(0.10, 0, 0.42);
+      rightArm.elbow.rotation.set(-0.95, 0, -0.35);
+    } else if (pose === 'akimbo') {
+      // Hands on hips (annoyed / sassy / bossy!)
+      leftArm.shoulder.rotation.set(0.08, 0, -0.48);
+      leftArm.elbow.rotation.set(-0.18, 0, 0.92);
+      rightArm.shoulder.rotation.set(0.08, 0, 0.48);
+      rightArm.elbow.rotation.set(-0.18, 0, -0.92);
+    } else if (pose === 'explain') {
+      // Animated storytelling hand gestures
+      const g1 = Math.sin(t * 6.5) * 0.24;
+      const g2 = Math.cos(t * 6.5) * 0.24;
+      leftArm.shoulder.rotation.set(-0.62 + g1, 0.20, -0.26);
+      leftArm.elbow.rotation.set(-0.78, 0, 0.12);
+      rightArm.shoulder.rotation.set(-0.62 + g2, -0.20, 0.26);
+      rightArm.elbow.rotation.set(-0.78, 0, -0.12);
+    } else if (walkSpeed > 0.05) {
+      const swing = Math.sin(t * (6.5 + walkSpeed * 3.5)) * 0.45;
+      leftArm.shoulder.rotation.set(-swing, 0, -0.14);
+      leftArm.elbow.rotation.set(-0.35, 0, 0.04);
+      rightArm.shoulder.rotation.set(swing, 0, 0.14);
+      rightArm.elbow.rotation.set(-0.35, 0, -0.04);
     } else {
       leftArm.shoulder.rotation.set(0.05, 0, -0.14);
       leftArm.elbow.rotation.set(-0.18, 0, 0.06);
-      rightArm.shoulder.set ? null : null;
       rightArm.shoulder.rotation.set(0.05, 0, 0.14);
       rightArm.elbow.rotation.set(-0.18, 0, -0.06);
+    }
+
+    // Floating 3D comic emotion icons above head!
+    iconExcl.visible = emotionIcon === 'exclamation';
+    iconQuest.visible = emotionIcon === 'question';
+    iconAngry.visible = emotionIcon === 'angry';
+    if (emotionIcon !== 'none') {
+      iconGroup.position.y = 0.68 + Math.abs(Math.sin(t * 7)) * 0.09;
+      iconGroup.rotation.y = Math.sin(t * 3.5) * 0.22;
     }
   }
 
