@@ -46,13 +46,12 @@ jobs:
           npm install --no-save playwright
           npx playwright install chromium
 
-      - name: Install FFmpeg & Edge Neural TTS
+      - name: Install FFmpeg
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install --quiet edge-tts
           ffmpeg -version | head -n 1
 
-      - name: Render Three.js 3D Video + Natural VO & Send to Telegram
+      - name: Render Bespoke Three.js 3D Video + Google AI Voice & Send to Telegram
         run: node scripts/generate-threejs-video.mjs
 
       - name: Upload rendered MP4 artifact for Hana publisher
