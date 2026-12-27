@@ -284,7 +284,7 @@ try {
     '-v', 'error', '-y',
     '-i', voiceWav,
     '-f', 'lavfi', '-t', String(totalDuration.toFixed(2)),
-    '-i', `aevalsrc=${beatExpr}:s=44100`,
+    '-i', `aevalsrc='${beatExpr}':s=44100`,
     '-filter_complex', '[0:a]volume=1.25[v];[1:a]lowpass=f=900,volume=0.38[bg];[v][bg]amix=inputs=2:duration=first:dropout_transition=2[out]',
     '-map', '[out]', '-c:a', 'aac', '-b:a', '128k',
     finalAudio,
