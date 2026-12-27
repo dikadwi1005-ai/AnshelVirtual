@@ -235,17 +235,18 @@ async function handleVideoStudioCommands(update: any, division: string) {
     || /^(?:galih|video)[,:\s]+(?:tolong\s+)?(?:buat|bikin|bikinin|render|generate)\s+video\s+(?:tentang\s+|soal\s+)?(.{3,200})$/i.exec(text);
   if (makeVideoMatch) {
     const topic = makeVideoMatch[1].trim();
-    const dispatched = await dispatchGitHubWorkflow('anshel-video-studio.yml', { topic });
+    const voice = /\b(?:cewek|perempuan|wanita|gadis)\b/i.test(topic) ? 'female' : 'male';
+    const dispatched = await dispatchGitHubWorkflow('anshel-video-studio.yml', { topic, voice });
     const galihDiv = divisions.includes('video') ? 'video' : 'management';
     const reply = dispatched.ok
-      ? `Siap Bos! Aku lagi susunin Paket Produksi Google Flow (Omni 1.2 Flash · gaya @TinyFabelWorld) untuk topik "${topic}". Tunggu ~15 detik ya, nanti tinggal copy-paste ke Google Flow!`
+      ? `Siap Bos! Gas langsung render video 3D Pixar (FLUX.1 + Google AI Voice) tentang "${topic}". Tunggu ~1 menit ya, begitu beres langsung aku kirim MP4-nya ke grup biar Hana siapin judul & approval-nya!`
       : `Siap Bos, topik "${topic}" sudah masuk, tapi trigger studio lagi belum kebuka (${dispatched.status || dispatched.reason}).`;
     if (isGroup) {
       await sendOfficeBotMessage(env, galihDiv, reply, { replyTo: msg.message_id });
     } else {
       await sendOfficeBotPersonalDM(env, galihDiv, reply);
     }
-    return { handled: true, mode: 'flow-pack-dispatched', topic };
+    return { handled: true, mode: 'pixar-video-dispatched', topic };
   }
 
   const renameMatch = /^\/judul(?:@\w+)?\s+([a-f0-9]{6,12})\s+(.{3,100})$/i.exec(text);

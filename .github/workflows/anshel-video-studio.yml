@@ -1,32 +1,38 @@
-name: Anshel Video Studio - Google Flow Director (Galih)
+name: Anshel Video Studio - Pixar 3D Generator (Galih)
 
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Topik cerita video animasi 3D gaya TinyFabelWorld'
+        description: 'Topik cerita video animasi 3D Pixar gaya TinyFabelWorld'
         required: true
         default: 'Paket COD Bu Endang nyasar ke rumah tetangga yang pelit'
       voice:
-        description: 'Preferensi suara (opsional)'
+        description: 'Suara Google AI Voice (male / female)'
         required: false
         default: 'male'
+        type: choice
+        options:
+          - male
+          - female
 
 permissions:
   contents: read
 
 jobs:
-  flow-pack:
+  render-pixar-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     env:
       NODE_OPTIONS: '--dns-result-order=ipv4first'
       DATABASE_URL: ${{ secrets.ANSHEL_DATABASE_URL }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
       TELEGRAM_BOT_TOKENS_JSON: ${{ secrets.TELEGRAM_BOT_TOKENS_JSON }}
       TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
       TELEGRAM_USER_ID: ${{ vars.TELEGRAM_USER_ID }}
       VIDEO_TOPIC: ${{ github.event.inputs.topic }}
+      VIDEO_VOICE: ${{ github.event.inputs.voice || 'male' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,8 +41,19 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
-      - name: Install runtime dependencies
-        run: npm ci --omit=dev
+      - name: Install runtime deps & FFmpeg
+        run: |
+          npm ci --omit=dev
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
-      - name: Generate Google Flow (Omni 1.2 Flash) Production Pack & Send to Telegram
-        run: node scripts/generate-flow-pack.mjs
+      - name: Render Pixar 3D Video (FLUX.1 + Google AI Voice) & Send to Telegram
+        run: node scripts/generate-pixar-video.mjs
+
+      - name: Upload rendered MP4 artifact for Hana publisher
+        uses: actions/upload-artifact@v4
+        with:
+          name: anshel-3d-video
+          path: |
+            dist-video/video.mp4
+            dist-video/metadata.json
+          retention-days: 7
