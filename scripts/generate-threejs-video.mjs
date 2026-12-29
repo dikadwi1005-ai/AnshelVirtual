@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fetchTechBrief } from './tech-news-story.mjs';
+import { requestStoryJson, storySchema } from './tech-story-json.mjs';
 import { configuredOfficeBots, sendOfficeBotMessage } from '../server/telegram-office.ts';
 
 const execFileAsync = promisify(execFile);
@@ -150,19 +151,16 @@ async function generateViralStory(videoTopic, brief = null) {
     ]);
   }
 
-  const data = await geminiPost(['gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'], {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.85,
-      maxOutputTokens: 4096,
-      responseMimeType: 'application/json',
-    },
-  });
-
-  const parsed = JSON.parse(extractText(data));
-  if (!parsed?.title || !Array.isArray(parsed.cast) || parsed.cast.length < 2 || !Array.isArray(parsed.scenes) || parsed.scenes.length < 6) {
-    throw new Error('Format cerita viral 2D-in-3D tidak valid.');
-  }
+  const parsed = await requestStoryJson((attempt) =>
+    geminiPost(['gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'], {
+      contents: [{ parts: [{ text: prompt + (attempt > 1 ? '\nPastikan JSON lengkap dan ringkas sesuai skema.' : '') }] }],
+      generationConfig: {
+        temperature: attempt === 1 ? 0.75 : 0.4,
+        maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+        responseSchema: storySchema,
+      },
+    }), extractText);
 
   const validVoices = ['Puck', 'Charon', 'Fenrir', 'Kore', 'Aoede'];
   const cast = parsed.cast.slice(0, 3).map((c, idx) => {
