@@ -232,7 +232,7 @@ async function handleVideoStudioCommands(update: any, division: string) {
   const text = msg.text.trim();
 
   const makeVideoMatch = /^\/buatvideo(?:@\w+)?\s+(.{3,200})$/i.exec(text)
-    || /^(?:galih|video)[,:\s]+(?:tolong\s+)?(?:buat|bikin|bikinin|render|generate)\s+video\s+(?:tentang\s+|soal\s+)?(.{3,200})$/i.exec(text);
+    || /^(?:halo|hai|hey)?\s*(?:galih|video)[,:\s]+(?:tolong\s+)?(?:bisa\s+)?(?:buat|buatkan|bikin|bikinkan|bikinin|buatin|render|generate)\s+(?:sebuah\s+|satu\s+)?(?:video|animasi(?:\s+video)?)\b\s*(?:(?:tentang|soal|mengenai)\s+)?(.{3,200})$/i.exec(text);
   if (makeVideoMatch) {
     const topic = makeVideoMatch[1].trim();
     const voice = /\b(?:cewek|perempuan|wanita|gadis)\b/i.test(topic) ? 'female' : 'male';
