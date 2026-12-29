@@ -1,12 +1,16 @@
 name: Anshel Video Studio - Three.js 3D Animation (Galih)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/video-studio-requests/latest.txt'
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Topik cerita video animasi 3D Three.js + Google AI Voice'
-        required: true
-        default: 'Paket COD Bu Endang nyasar ke rumah Pak RT yang pelit'
+        description: 'Topik teknologi opsional, kosongkan untuk berita terbaru dari feed'
+        required: false
+        default: ''
       voice:
         description: 'Suara Google AI Voice (male / female)'
         required: false
@@ -40,12 +44,19 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
+      - name: Read queued video request
+        if: github.event_name == 'push'
+        run: echo "VIDEO_TOPIC=$(cat .github/video-studio-requests/latest.txt)" >> "$GITHUB_ENV"
+
       - name: Install runtime deps & FFmpeg
         run: |
           npm ci --omit=dev
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
-      - name: Render Three.js 3D Animated Video + Google AI Voice & Send to Telegram
+      - name: Test technology news feed parsing
+        run: node --test test/tech-news-story.test.mjs
+
+      - name: Render technology explainer with Three.js and Google AI Voice
         run: node scripts/generate-threejs-video.mjs
 
       - name: Upload rendered MP4 artifact for Hana publisher

@@ -6,6 +6,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { fetchTechBrief } from './tech-news-story.mjs';
 import { configuredOfficeBots, sendOfficeBotMessage } from '../server/telegram-office.ts';
 
 const execFileAsync = promisify(execFile);
@@ -13,11 +14,10 @@ const env = process.env;
 const geminiKey = String(env.GEMINI_API_KEY || '').trim();
 if (!geminiKey) throw new Error('GEMINI_API_KEY wajib diisi.');
 
-const topic = (
-  process.argv[2] ||
-  env.VIDEO_TOPIC ||
-  'Adek keterima kuliah negeri, ibu heboh di dapur, bapak malah sok tenang ngopi padahal bangga banget'
-).trim();
+const manualTopic = String(process.argv[2] || env.VIDEO_TOPIC || '').trim();
+const autoTopic = !manualTopic || /^(?:berita\s+)?(?:teknologi|tech|technology)\s+(?:terbaru|terkini|latest)(?:\s+(?:hari ini|sekarang))?$/i.test(manualTopic);
+const newsBrief = autoTopic ? await fetchTechBrief() : null;
+const topic = newsBrief?.title || manualTopic;
 const skipTelegram = env.SKIP_TELEGRAM === '1';
 
 const outDir = resolve('dist-video');
@@ -84,8 +84,8 @@ function extractText(data) {
     .trim();
 }
 
-async function generateViralStory(videoTopic) {
-  const prompt = [
+async function generateViralStory(videoTopic, brief = null) {
+  let prompt = [
     'Kamu adalah penulis & sutradara YouTube Shorts animasi viral 2D-in-3D Indonesia bergaya @kisah.seatap & Rick Clips (durasi ~50-60 detik, cepat, lucu, menyentuh, penuh plot twist).',
     `Topik cerita: "${videoTopic}".`,
     '',
@@ -128,6 +128,27 @@ async function generateViralStory(videoTopic) {
     '4. Balas HANYA JSON valid:',
     '{"title":"Judul viral maks 65 karakter","caption":"Caption seru + ajakan komen + 4 hashtag (#ceritakeluarga #animasi #kartun #shorts)","cast":[...],"scenes":[...]}',
   ].join('\n');
+
+  if (brief) {
+    prompt = prompt.concat([
+      'FORMAT BARU: Buat explainer berita teknologi berbahasa Indonesia. Dua presenter dan satu ilustrator boleh menjadi karakter fiktif. Gunakan dialog informatif, visualisasi perangkat dan dampak bagi pengguna.',
+      'Utamakan fakta dari sumber berikut. Jangan mengarang angka, kutipan, tanggal, ketersediaan, atau klaim. Bedakan pengumuman dan rumor. Hindari topik keamanan siber.',
+      'Judul sumber: ' + brief.title,
+      'Ringkasan sumber: ' + brief.summary,
+      'Tanggal publikasi: ' + new Date(brief.published).toISOString(),
+      'Sumber: ' + brief.url,
+      'Gunakan struktur 9 adegan dan format JSON di atas. Awali dengan pertanyaan menarik, jelaskan apa yang baru, cara kerja tingkat umum, dampak dan keterbatasan. Cantumkan nama sumber dalam narasi. Hindari plot twist fiktif.',
+      'Zona visual tetap mengikuti enum yang tersedia. Semua zona divisualkan sebagai area berbeda di taman teknologi.',
+    ]);
+  }
+
+  if (!brief) {
+    prompt = prompt.concat([
+      'FORMAT BARU: Buat explainer teknologi berbahasa Indonesia untuk topik yang diberikan. Gunakan presenter, dialog informatif, dan visualisasi perangkat.',
+      'Jangan mengarang berita, angka, kutipan, tanggal, atau ketersediaan. Jika fakta terbaru tidak tersedia, jelaskan konsep umum. Hindari topik keamanan siber.',
+      'Pertahankan format JSON dan struktur 9 adegan. Semua zona divisualkan sebagai area berbeda di taman teknologi.',
+    ]);
+  }
 
   const data = await geminiPost(['gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'], {
     contents: [{ parts: [{ text: prompt }] }],
@@ -422,6 +443,8 @@ function buildViral2D3DStageHtml(story, timeline, totalDuration, audioEnvelope) 
     w: RENDER_W,
     h: RENDER_H,
     audioEnvelope,
+    title: story.title,
+    techMode: true,
   });
 
   return `<!doctype html>
@@ -791,7 +814,86 @@ for (const lx of [-4.6, 5.2, 14.2]) {
 }
 
 // =========================================================================
-// LIGHTING MOODS (DAY / GOLDEN HOUR / NIGHT BLUE — JUST LIKE VIRAL SHORTS!)
+
+// Technology park, with a paved walkway, outlined gate and distant rounded hills.
+{
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(82, 70), mats.grass);
+  field.rotation.x = -Math.PI / 2;
+  field.position.set(145, -0.025, -12);
+  field.receiveShadow = true;
+  scene.add(field);
+  box(55, 0.08, 2.7, mats.pave, 143, -0.015, 0, false);
+  const hillMats = ['#76ad79', '#83bb80', '#69a784'].map(color => lam({ color, flatShading: true }));
+  for (let i = 0; i < 9; i++) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), hillMats[i % 3]);
+    hill.scale.set(10 + i % 3 * 3, 3.5 + i % 4 * 1.1, 7);
+    hill.position.set(105 + i * 9, -1.4, -30 - i % 2 * 6);
+    add3D(hill, false);
+  }
+  function parkSignTexture() {
+    const c = cv(768, 256);
+    const x = c.getContext('2d');
+    x.fillStyle = '#173b55'; x.fillRect(0, 0, 768, 256);
+    x.fillStyle = '#1d7790'; x.fillRect(12, 12, 744, 232);
+    x.fillStyle = '#ffe36b'; x.font = 'bold 63px sans-serif'; x.textAlign = 'center';
+    x.fillText('TAMAN TEKNOLOGI', 384, 92);
+    x.fillStyle = '#fff8e8'; x.fillRect(38, 118, 692, 100);
+    x.fillStyle = '#173b55'; x.font = 'bold 40px sans-serif';
+    x.fillText('BERITA • SAINS • INOVASI', 384, 183);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  }
+  const signMat = parkSignTexture();
+  for (const cx of [125, 143, 161]) {
+    for (const dx of [-2.1, 2.1]) {
+      box(0.32, 3.4, 0.35, mats.teal, cx + dx, 1.7, -6);
+      box(0.53, 0.18, 0.55, mats.dark, cx + dx, 3.38, -6);
+    }
+    box(4.65, 1.55, 0.28, mats.dark, cx, 3.55, -6);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.32), signMat);
+    sign.position.set(cx, 3.55, -5.84); scene.add(sign);
+    for (const dx of [-5.5, 5.5]) buildTree(cx + dx, -5, 1.05, Math.abs(cx * dx));
+    for (let dx = -6; dx <= 6; dx += 2) {
+      box(0.08, 1.0, 0.08, mats.woodDark, cx + dx, 0.5, -3.5);
+    }
+    box(12, 0.07, 0.07, mats.woodDark, cx, 0.72, -3.5);
+    // Illustrated board carries the episode headline in the physical set.
+    const board = cv(640, 340);
+    const bx = board.getContext('2d');
+    bx.fillStyle = '#20354a'; bx.fillRect(0, 0, 640, 340);
+    bx.fillStyle = '#fff7e4'; bx.fillRect(10, 10, 620, 320);
+    bx.fillStyle = '#19748a'; bx.fillRect(24, 24, 592, 58);
+    bx.fillStyle = '#ffffff'; bx.font = 'bold 30px sans-serif'; bx.textAlign = 'left';
+    bx.fillText('TEKNO UPDATE', 42, 64);
+    bx.strokeStyle = '#20354a'; bx.lineWidth = 7;
+    bx.fillStyle = '#f4b641'; bx.fillRect(44, 128, 106, 106); bx.strokeRect(44, 128, 106, 106);
+    bx.fillStyle = '#fff7e4'; bx.fillRect(66, 150, 62, 62); bx.strokeRect(66, 150, 62, 62);
+    for (let pin = 0; pin < 4; pin++) {
+      const q = 54 + pin * 25;
+      bx.beginPath(); bx.moveTo(q, 128); bx.lineTo(q, 112); bx.moveTo(q, 234); bx.lineTo(q, 250);
+      bx.moveTo(44, q + 84); bx.lineTo(28, q + 84); bx.moveTo(150, q + 84); bx.lineTo(166, q + 84); bx.stroke();
+    }
+    bx.fillStyle = '#20354a'; bx.font = 'bold 34px sans-serif';
+    let line = '', lineY = 130;
+    for (const word of String(DATA.title || '').split(/\s+/)) {
+      const next = line ? line + ' ' + word : word;
+      if (line && bx.measureText(next).width > 410) {
+        bx.fillText(line, 188, lineY, 410); lineY += 43; line = word;
+        if (lineY > 290) break;
+      } else line = next;
+    }
+    if (lineY <= 290 && line) bx.fillText(line, 188, lineY, 410);
+    const boardTex = new THREE.CanvasTexture(board); boardTex.colorSpace = THREE.SRGBColorSpace;
+    box(2.75, 1.48, 0.14, mats.dark, cx + 3.7, 1.72, -3.1);
+    box(0.12, 1.2, 0.12, mats.dark, cx + 3.7, 0.6, -3.1);
+    const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 1.4),
+      new THREE.MeshBasicMaterial({ map: boardTex, side: THREE.DoubleSide }));
+    boardMesh.position.set(cx + 3.7, 1.72, -3.02); scene.add(boardMesh);
+
+  }
+}
+
+// LIGHTING MOODS
 // =========================================================================
 const sunLight = new THREE.DirectionalLight('#fff5e4', 2.2);
 sunLight.castShadow = true;
@@ -937,6 +1039,22 @@ function makeFxSprite(w, h, drawFn) {
   return m;
 }
 
+// Small illustrated nameplates follow each presenter in the park.
+const nameplates = {};
+for (const person of cast) {
+  const plate = makeFxSprite(0.95, 0.25, (x, w, h) => {
+    x.fillStyle = '#201628'; x.beginPath(); x.roundRect(2, 2, w - 4, h - 4, 14); x.fill();
+    x.fillStyle = '#fffaf0'; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 10); x.fill();
+    x.fillStyle = '#176f89'; x.beginPath(); x.arc(25, h / 2, 13, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff'; x.font = 'bold 17px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('T', 25, h / 2);
+    x.fillStyle = '#201628'; x.textAlign = 'left'; x.font = 'bold 22px sans-serif';
+    x.fillText(person.name, 44, h / 2, w - 53);
+  });
+  plate.visible = false;
+  nameplates[person.id] = plate;
+}
+
 const FX = {
   question: makeFxSprite(0.55, 0.72, (x) => {
     x.font = '900 260px sans-serif'; x.textAlign = 'center'; x.lineWidth = 20; x.strokeStyle = INK; x.fillStyle = '#38bdf8';
@@ -974,11 +1092,11 @@ for (let i = 0; i < 6; i++) {
 
 // Zone center coordinates inside our continuous 3D world!
 const ZONE_ANCHORS = {
-  street_front: { x: 0.0, z: 0.1, indoor: false },
-  porch: { x: 0.0, z: -1.35, indoor: false },
-  warung: { x: 9.8, z: -0.3, indoor: false },
-  kitchen: { x: 58.0, z: -0.6, indoor: true },
-  living_room: { x: 88.0, z: -0.5, indoor: true },
+  street_front: { x: 125, z: 0.1, indoor: false },
+  porch: { x: 125, z: -0.7, indoor: false },
+  warung: { x: 143, z: 0.1, indoor: false },
+  kitchen: { x: 143, z: -0.7, indoor: false },
+  living_room: { x: 161, z: 0.1, indoor: false },
 };
 
 function getSceneAt(t) {
@@ -1016,6 +1134,7 @@ function renderFrame(t, fIdx) {
   // Hide all characters & FX first
   for (const card of Object.values(cards)) card.group.visible = false;
   for (const m of Object.values(FX)) m.visible = false;
+  for (const m of Object.values(nameplates)) m.visible = false;
 
   const present = sc.presentIds.map((id) => ({ id, card: cards[id] })).filter((x) => x.card);
   const spObj = present.find((x) => x.id === sc.speakerId) || present[0];
@@ -1084,6 +1203,12 @@ function renderFrame(t, fIdx) {
     card.group.visible = true;
     const isSp = id === spObj.id;
     const pos = positions[id];
+    const plate = nameplates[id];
+    if (plate) {
+      plate.visible = true;
+      plate.position.set(pos[0], 2.13 + (sc.pose === 'walk' ? 0.03 * Math.abs(Math.sin(t * 9.5)) : 0), pos[2]);
+      plate.rotation.y = Math.atan2(camera.position.x - pos[0], camera.position.z - pos[2]);
+    }
     const walking = isSp && (sc.pose === 'walk' || sc.pose === 'run') && p < 0.72;
     const isDialogue = sc.voiceSpeaker === id;
     const mouth = isSp && (isDialogue || sc.pose === 'explain' || sc.pose === 'point') ? loud : 0;
@@ -1260,7 +1385,7 @@ await mkdir(framesDir, { recursive: true });
 
 try {
   console.log(`[1/4] Menulis skrip viral 2D-in-3D (9 adegan, ~55 dtk) untuk topik: "${topic}"...`);
-  const story = await generateViralStory(topic);
+  const story = await generateViralStory(topic, newsBrief);
   const zonesUsed = Array.from(new Set(story.scenes.map((s) => s.zone))).join(', ');
   console.log(
     `[1/4] Judul: "${story.title}" | Zona: [${zonesUsed}] | Cast: ${story.cast.map((c) => `${c.name}(${c.voiceName})`).join(', ')}`
@@ -1394,12 +1519,13 @@ try {
   const metadata = {
     id: releaseId,
     topic,
+    source: newsBrief ? { url: newsBrief.url, published: new Date(newsBrief.published).toISOString() } : null,
     title: story.title,
-    caption: story.caption,
+    caption: story.caption + (newsBrief ? '\nSumber: ' + newsBrief.url : ''),
     zones: Array.from(new Set(story.scenes.map((s) => s.zone))),
     cast: story.cast.map((c) => `${c.name} (${c.voiceName})`),
     multiSpeaker: tts.multiSpeaker,
-    engine: 'Three.js Viral 2D-in-3D Ink-Outline Engine + Multi-Speaker Google AI Voice',
+    engine: 'Three.js 2D-in-3D Technology Park + Multi-Speaker Google AI Voice',
     durationSeconds: Number(totalDuration.toFixed(1)),
     artifactRunId: env.GITHUB_RUN_ID || null,
     status: 'pending_approval',
