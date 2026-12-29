@@ -1,6 +1,10 @@
 name: Anshel Video Studio - Three.js 3D Animation (Galih)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/video-studio-requests/latest.txt'
   workflow_dispatch:
     inputs:
       topic:
@@ -39,6 +43,10 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+
+      - name: Read queued video request
+        if: github.event_name == 'push'
+        run: echo "VIDEO_TOPIC=$(cat .github/video-studio-requests/latest.txt)" >> "$GITHUB_ENV"
 
       - name: Install runtime deps & FFmpeg
         run: |
