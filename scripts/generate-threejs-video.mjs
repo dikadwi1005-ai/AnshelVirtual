@@ -15,8 +15,9 @@ const geminiKey = String(env.GEMINI_API_KEY || '').trim();
 if (!geminiKey) throw new Error('GEMINI_API_KEY wajib diisi.');
 
 const manualTopic = String(process.argv[2] || env.VIDEO_TOPIC || '').trim();
-const newsBrief = manualTopic ? null : await fetchTechBrief();
-const topic = manualTopic || newsBrief.title;
+const autoTopic = !manualTopic || /^(?:berita\s+)?(?:teknologi|tech|technology)\s+(?:terbaru|terkini|latest)(?:\s+(?:hari ini|sekarang))?$/i.test(manualTopic);
+const newsBrief = autoTopic ? await fetchTechBrief() : null;
+const topic = newsBrief?.title || manualTopic;
 const skipTelegram = env.SKIP_TELEGRAM === '1';
 
 const outDir = resolve('dist-video');
