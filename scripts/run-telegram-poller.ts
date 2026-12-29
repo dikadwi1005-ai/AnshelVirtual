@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { videoRequestDivision } from './video-request-routing.mjs';
 import { createCloudStore } from '../server/cloud-store.ts';
 import { configuredOfficeBots, sendOfficeBotMessage, sendOfficeBotPersonalDM } from '../server/telegram-office.ts';
 import { handleDirectTelegramWebhook } from '../server/native-automation.ts';
@@ -142,11 +143,11 @@ async function handleVideoStudioCommands(update: any, division: string) {
     return { handled: false };
   }
   const isGroup = ['group', 'supergroup'].includes(msg.chat?.type);
-  if (isGroup && division !== 'management') {
+  if (isGroup && division !== 'management' && division !== 'video') {
     return { handled: false };
   }
 
-  if (msg.video?.file_id) {
+  if (msg.video?.file_id && (!isGroup || division === 'management')) {
     const hanaDiv = divisions.includes('social') ? 'social' : 'management';
     const rawCaption = String(msg.caption || '').trim();
     const releaseId = Math.random().toString(16).slice(2, 10);
@@ -240,19 +241,23 @@ async function handleVideoStudioCommands(update: any, division: string) {
   const naturalVideoMatch = addressedToGalih && createIntent && videoIntent && !negatedVideoIntent && naturalVideoTopic;
   const makeVideoMatch = slashVideoMatch || naturalVideoMatch;
   if (makeVideoMatch) {
+    // Process a group request once, through Galih's bot when available.
+    if (isGroup && division !== videoRequestDivision(divisions)) {
+      return { handled: false };
+    }
     const topic = makeVideoMatch[1].trim();
     const voice = /\b(?:cewek|perempuan|wanita|gadis)\b/i.test(topic) ? 'female' : 'male';
     const dispatched = await dispatchGitHubWorkflow('anshel-video-studio.yml', { topic, voice });
     const galihDiv = divisions.includes('video') ? 'video' : 'management';
     const reply = dispatched.ok
-      ? `Siap Bos! Gas langsung render video 3D Pixar (FLUX.1 + Google AI Voice) tentang "${topic}". Tunggu ~1 menit ya, begitu beres langsung aku kirim MP4-nya ke grup biar Hana siapin judul & approval-nya!`
+      ? `Siap Bos! Workflow video tentang "${topic}" sudah diterima GitHub. Render biasanya beberapa menit. Kalau berhasil, MP4 akan dikirim ke grup dan Hana menyiapkan approval.`
       : `Siap Bos, topik "${topic}" sudah masuk, tapi trigger studio lagi belum kebuka (${dispatched.status || dispatched.reason}).`;
     if (isGroup) {
       await sendOfficeBotMessage(env, galihDiv, reply, { replyTo: msg.message_id });
     } else {
       await sendOfficeBotPersonalDM(env, galihDiv, reply);
     }
-    return { handled: true, mode: 'pixar-video-dispatched', topic };
+    return { handled: true, mode: dispatched.ok ? 'video-workflow-dispatched' : 'video-workflow-dispatch-failed', topic };
   }
 
   const renameMatch = /^\/judul(?:@\w+)?\s+([a-f0-9]{6,12})\s+(.{3,100})$/i.exec(text);
