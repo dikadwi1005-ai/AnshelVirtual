@@ -231,8 +231,14 @@ async function handleVideoStudioCommands(update: any, division: string) {
   }
   const text = msg.text.trim();
 
-  const makeVideoMatch = /^\/buatvideo(?:@\w+)?\s+(.{3,200})$/i.exec(text)
-    || /^(?:halo|hai|hey)?\s*(?:galih|video)[,:\s]+(?:tolong\s+)?(?:bisa\s+)?(?:buat|buatkan|bikin|bikinkan|bikinin|buatin|render|generate)\s+(?:sebuah\s+|satu\s+)?(?:video|animasi(?:\s+video)?)\b\s*(?:(?:tentang|soal|mengenai)\s+)?(.{3,200})$/i.exec(text);
+  const slashVideoMatch = /^\/buatvideo(?:@\w+)?\s+(.{3,200})$/i.exec(text);
+  const addressedToGalih = /\bgalih\b/i.test(text);
+  const createIntent = /\b(?:buat(?:kan)?|bikin(?:kan|in)?|buatin|dibuat(?:kan)?|dibikin(?:kan)?|render|generate|produksi)\b/i.test(text);
+  const videoIntent = /\b(?:video|animasi|shorts|mp4)\b/i.test(text);
+  const negatedVideoIntent = /\b(?:jangan|jgn)\s+(?:dulu\s+)?(?:buat(?:kan)?|bikin(?:kan|in)?|render|generate|produksi)\b|\b(?:tidak|ga|gak|nggak|enggak)\s+(?:usah\s+)?(?:buat(?:kan)?|bikin(?:kan|in)?|render|generate|produksi)\b/i.test(text);
+  const naturalVideoTopic = /\b(?:video(?:\s+(?:animasi|3d|kartun))?|animasi(?:\s+video)?|shorts)\b\s*(?:(?:dong|ya|nih)\s+)?(?:(?:tentang|soal|mengenai|tema|topik)\s+)?(.{3,200})$/i.exec(text);
+  const naturalVideoMatch = addressedToGalih && createIntent && videoIntent && !negatedVideoIntent && naturalVideoTopic;
+  const makeVideoMatch = slashVideoMatch || naturalVideoMatch;
   if (makeVideoMatch) {
     const topic = makeVideoMatch[1].trim();
     const voice = /\b(?:cewek|perempuan|wanita|gadis)\b/i.test(topic) ? 'female' : 'male';
